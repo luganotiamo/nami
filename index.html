@@ -1382,7 +1382,6 @@ function renderHome(){
  grid.innerHTML='<section class="home"><div class="home-copy">'+
   '<small>Film · Serie · Anime</small><h1>Dove eri<br>rimasto?</h1>'+
   '<p>Nami tiene il segno per te: episodi, minuti e voti dei tuoi titoli, con le prossime uscite sempre a portata di mano.</p>'+
-  '<div class="home-cta">'+link(path(savedCategory(),0),'Continua a guardare',false).replace('>Continua',' class="primary-link">Continua')+link('/top-50/','La Top 50',false)+'</div></div>'+
   '<div class="home-covers" aria-hidden="true">'+covers.map(x=>'<img alt="" src="'+pics[x.id]+'">').join('')+'</div>'+
   '<div class="home-sections">'+[0,1,2].map(section).join('')+
   '<a class="home-section" href="'+(portable?'#':'')+'/news/"><b>News</b><span>Uscite e annunci</span></a></div></section>'
