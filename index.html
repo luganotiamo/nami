@@ -1340,7 +1340,7 @@ function render(){
 
  else rows=rows.filter(x=>x.s===filter)
  const a=rows[0]
- const carousel=filter===0&&!searching&&Boolean(a)
+ const carousel=(filter===0||filter===1)&&!searching&&Boolean(a)
  hero.hidden=innerHeight<500||searching||!a
  if(!hero.hidden){
   rows.shift()
@@ -1351,7 +1351,7 @@ function render(){
   <button class="stand" aria-label="Modifica ${esc(a.t)}" onclick="edit(${a.id})">${cover}</button>
   <div class="track"><div class="row">${cat?'Episodio':'Minuto'} ${a.n} / ${a.m}<span>${Math.round(a.n/a.m*100)}%</span></div>${bar(a)}<div class="row">${action}<button onclick="edit(${a.id})">Modifica</button></div></div>`
  }
- const discoveries=carousel?list.filter(x=>x.c===cat&&x.deleted&&pics[x.id]).slice(0,18):[]
+ const discoveries=filter===0&&carousel?list.filter(x=>x.c===cat&&x.deleted&&pics[x.id]).slice(0,18):[]
  const shelfEntries=carousel?[...rows,...discoveries]:rows
  const start=paginate(shelfEntries.length,carousel)
  const current=carousel?shelfEntries:rows.slice(start,start+capacity)
@@ -1365,7 +1365,7 @@ function render(){
   const cover=pics[x.id]?'<img alt="" src="'+pics[x.id]+'" '+(carousel&&i>=cols?'loading="lazy" decoding="async"':'')+'>':'<div class=blank>'+esc(Array.from(x.t)[0])+'</div>'
   
   const info=x.deleted?x.year+' · '+(cat?x.m+' ep.':x.m+' min'):(cat?'Ep. ':'Min. ')+x.n+' / '+x.m
-  const quick=x.deleted?'<button class=plus onclick="save({...list['+x.id+'],s:0,deleted:false,n:0,vote:0})">＋</button>':x.n<x.m?'<button class=plus onclick="plus('+x.id+')">'+(cat?'+1':'✓ Visto')+'</button>':' ✓'
+  const quick=filter===1?'':x.deleted?'<button class=plus onclick="save({...list['+x.id+'],s:0,deleted:false,n:0,vote:0})">＋</button>':x.n<x.m?'<button class=plus onclick="plus('+x.id+')">'+(cat?'+1':'✓ Visto')+'</button>':' ✓'
   const opening=carousel?'':i%cols===0?'<div class="shelf">':''
   const closing=!carousel&&((i+1)%cols===0||i===current.length-1)?'</div>':''
   const label=esc(x.t+(x.deleted?' · Da scoprire':' · '+info))
@@ -1375,7 +1375,7 @@ function render(){
  grid.hidden=!!a&&!current.length
  if(carousel&&current.length){
   grid.innerHTML='<div class="shelf carousel-shelf"><div class="carousel-track" role="region" aria-label="Copertine, scorri orizzontalmente" tabindex="0">'+cards+'</div></div>'
-  mountCarousel(grid.querySelector('.carousel-track'),cat+':'+page,start)
+  mountCarousel(grid.querySelector('.carousel-track'),cat+':'+filter+':'+page,start)
  }else grid.innerHTML=cards
  if(!a)grid.innerHTML='<div class=empty><h2>'+(searching?'Nessun risultato':filter===4?'La tua Top 50':'Ancora nessun titolo')+'</h2><p>'+(filter===4&&!searching?'Dai un voto ai titoli per creare la tua classifica.':'Puoi scegliere dal catalogo o aggiungere un titolo a mano.')+'</p><button onclick="findTitle()">Catalogo</button> <button class=primary onclick="edit(-1)">＋ Aggiungi</button></div>'
 for(const btn of grid.querySelectorAll('.plus')){
