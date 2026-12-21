@@ -244,15 +244,39 @@ body[aria-busy] {cursor:progress}
  .carousel-track article img,.carousel-track article .blank{transform:none;transition:none}
 }
 
-.home{max-width:720px;margin:auto;text-align:center;padding:24px 18px 34px}
-.home-mark{width:76px;height:76px;margin:0 auto 22px;display:block}
-.home small{color:var(--violet)}
-.home h1{font-size:clamp(52px,7vw,84px);margin:8px 0 16px}
-.home p{font-size:clamp(15px,1.6vw,18px);line-height:1.65;max-width:580px;margin:0 auto}
-.home-links{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin-top:34px}
-.home-links a{padding:11px 24px;border:1px solid #c7a9ff38;border-radius:999px;background:#c7a9ff0d;color:#e2daef}
-.home-links a:hover{border-color:#c7a9ff74;background:#c7a9ff1f;color:white}
-@media(max-height:620px){.home-mark{width:52px;height:52px;margin-bottom:12px}.home h1{font-size:46px}.home-links{margin-top:20px}}
+.wordmark{font-size:24px;font-weight:800;letter-spacing:-.04em;color:#f4f1ff}
+.wordmark .dot{color:#ffda7b}
+.home{width:100%;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);grid-template-rows:1fr auto;column-gap:clamp(28px,5vw,80px);align-items:center;padding:10px 0 6px}
+.home-copy small{color:var(--violet)}
+.home-copy h1{font-size:clamp(48px,6.2vw,88px);line-height:.98;margin:14px 0 20px}
+.home-copy p{font-size:clamp(15px,1.5vw,18px);line-height:1.6;max-width:480px}
+.home-cta{display:flex;gap:10px;margin-top:32px;flex-wrap:wrap}
+.home-cta a{padding:12px 22px;border:1px solid #c7a9ff38;border-radius:999px;color:#e2daef;background:#c7a9ff0d}
+.home-cta a.primary-link{background:var(--violet);color:#1b1324;border-color:transparent}
+.home-cta a:hover{filter:brightness(1.12)}
+.home-covers{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;max-width:520px;justify-self:end;width:100%}
+.home-covers img{width:100%;height:auto;aspect-ratio:.69;box-shadow:0 14px 34px #000a}
+.home-covers img:nth-child(2){transform:translateY(14px)}
+.home-covers img:nth-child(5){transform:translateY(14px);box-shadow:0 0 0 1.5px #ffda7b,0 14px 34px #000a}
+.home-covers img:nth-child(3n){transform:translateY(28px)}
+.home-sections{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:44px;border-top:1px solid #ffffff1c}
+.home-section{padding:18px 6px 4px;display:flex;flex-direction:column;gap:4px}
+.home-section b{font-size:19px;color:#f4f1ff}
+.home-section span{color:var(--dim);font-size:13px;font-weight:500}
+.home-section:hover b{color:var(--violet)}
+@media(max-width:850px){
+ .home{grid-template-columns:1fr;row-gap:26px}
+ .home-covers{max-width:420px;justify-self:start}
+ .home-covers img:nth-child(n){transform:none}
+ .home-sections{grid-template-columns:repeat(2,1fr);margin-top:8px}
+ .home-copy h1{font-size:46px}
+}
+@media(max-height:700px){
+ .home-copy h1{font-size:52px;margin:8px 0 12px}
+ .home-cta{margin-top:20px}
+ .home-sections{margin-top:24px}
+ .home-covers{max-width:440px}
+}
 
 .news-open > :is(#tabs,#display,#pager){display:none!important}
 .news-open #addTitle{visibility:hidden}
@@ -454,7 +478,7 @@ body[aria-busy] {cursor:progress}
 </style>
 <header>
  <a id="brandLogo" href="/" aria-label="Nami, vai alla Home" title="Nami">
-  <svg aria-hidden="true" viewBox="0 0 40 40" width="34" height="34"><rect width="40" height="40" rx="10" fill="#14141f"/><path d="M5 17c4.5-6 9-6 13.5 0S27.5 23 35 17" stroke="#c7a9ff" stroke-width="3.4" fill="none" stroke-linecap="round"/><path d="M5 26c4.5-6 9-6 13.5 0S27.5 32 35 26" stroke="#ffda7b" stroke-width="3.4" fill="none" stroke-linecap="round" opacity=".85"/></svg><span>Nami</span>
+  <span class="wordmark">nami<span class="dot">.</span></span>
  </a>
  <div id="mainNav" role="navigation" aria-label="Sezioni principali">
   <div id="cats"></div><a id="newsLink" href="/news/">News</a>
@@ -1348,11 +1372,20 @@ function renderHome(){
  cats.innerHTML=types.map((t,i)=>link(path(i,0),t,false)).join('')
  tabs.innerHTML=''
  grid.hidden=false
- grid.innerHTML='<section class="home">'+
-  '<svg class="home-mark" aria-hidden="true" viewBox="0 0 40 40"><rect width="40" height="40" rx="10" fill="#14141f"/><path d="M5 17c4.5-6 9-6 13.5 0S27.5 23 35 17" stroke="#c7a9ff" stroke-width="3.4" fill="none" stroke-linecap="round"/><path d="M5 26c4.5-6 9-6 13.5 0S27.5 32 35 26" stroke="#ffda7b" stroke-width="3.4" fill="none" stroke-linecap="round" opacity=".85"/></svg>'+
-  '<small>Chi siamo</small><h1>Nami</h1>'+
-  '<p>Nami è un tracker essenziale per Film, Serie e Anime, con News personalizzate. Trovi e aggiorni un titolo in pochi gesti, senza rumore intorno.</p>'+
-  '<div class="home-links">'+types.map((t,i)=>link(path(i,0),t,false)).join('')+link('/news/','News',false)+'</div></section>'
+ const active=list.filter(x=>!x.deleted)
+ const covers=[0,1,2].flatMap(c=>active.filter(x=>x.c===c&&pics[x.id]).slice(0,2))
+ const section=(i)=>{
+  const items=active.filter(x=>x.c===i)
+  const going=items.filter(x=>x.s===0).length
+  return '<a class="home-section" href="'+(portable?'#':'')+path(i,0)+'"><b>'+types[i]+'</b><span>'+items.length+' titoli'+(going?' · '+going+' in corso':'')+'</span></a>'
+ }
+ grid.innerHTML='<section class="home"><div class="home-copy">'+
+  '<small>Film · Serie · Anime</small><h1>Dove eri<br>rimasto?</h1>'+
+  '<p>Nami tiene il segno per te: episodi, minuti e voti dei tuoi titoli, con le prossime uscite sempre a portata di mano.</p>'+
+  '<div class="home-cta">'+link(path(savedCategory(),0),'Continua a guardare',false).replace('>Continua',' class="primary-link">Continua')+link('/top-50/','La Top 50',false)+'</div></div>'+
+  '<div class="home-covers" aria-hidden="true">'+covers.map(x=>'<img alt="" src="'+pics[x.id]+'">').join('')+'</div>'+
+  '<div class="home-sections">'+[0,1,2].map(section).join('')+
+  '<a class="home-section" href="'+(portable?'#':'')+'/news/"><b>News</b><span>Uscite e annunci</span></a></div></section>'
 }
 let gridCache
 function render(){
