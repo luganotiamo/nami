@@ -1382,7 +1382,7 @@ function renderHome(){
   return '<a class="home-section" href="'+(portable?'#':'')+path(i,0)+'"><b>'+types[i]+'</b><span>'+items.length+' titoli'+(going?' · '+going+' in corso':'')+'</span></a>'
  }
  grid.innerHTML='<section class="home"><div class="home-copy">'+
-  '<small>Film · Serie · Anime</small><h1>Dove eri<br>rimasto?</h1>'+
+  '<h1>Dove eri<br>rimasto?</h1>'+
   '<p>Nami tiene il segno per te: episodi, minuti e voti dei tuoi titoli, con le prossime uscite sempre a portata di mano.</p></div>'+
   '<div class="home-covers" aria-hidden="true">'+covers.map(x=>'<img alt="" src="'+pics[x.id]+'">').join('')+'</div>'+
   '<div class="home-sections">'+[0,1,2].map(section).join('')+
