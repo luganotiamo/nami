@@ -1,4 +1,4 @@
-<!doctype html><html data-portable lang=it><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%2314141f'/%3E%3Cpath d='M5 28L12 12L20 28L28 12L35 28' stroke='%23c7a9ff' stroke-width='5' fill='none' stroke-linejoin='round'/%3E%3C/svg%3E"><meta name="version" content="1.1.2"><title>Nami — Film, Serie e Anime</title>
+<!doctype html><html data-portable lang=it><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%2314141f'/%3E%3Cpath d='M5 17c4.5-6 9-6 13.5 0S27.5 23 35 17' stroke='%23c7a9ff' stroke-width='3.4' fill='none' stroke-linecap='round'/%3E%3Cpath d='M5 26c4.5-6 9-6 13.5 0S27.5 32 35 26' stroke='%23ffda7b' stroke-width='3.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"><meta name="version" content="1.1.2"><title>Nami — Film, Serie e Anime</title>
 <style>*{box-sizing:border-box}
 :root{color-scheme:dark;--violet:#c7a9ff;--dim:#b6b4c9;--glass:linear-gradient(#a19dbb,#4f4e69 23%,#222132 65%,#46455a);--shelf:linear-gradient(to top,#282736 0%,#14141f 24%,#10101a 90%,#0b0b12)}
 html,body{height:100dvh;margin:0;overflow:hidden;overscroll-behavior:none}
@@ -14,7 +14,8 @@ a:hover,.on{color:#dfd3ff}
 #mainNav,#cats,.header-actions,nav,.row,footer,#pager:not([hidden]){display:flex;align-items:center;gap:12px}
 header,nav,#display{width:var(--w)}
 header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;height:48px;flex:none}
-#brandLogo{display:flex;align-items:center;justify-self:start;padding:0;border-radius:8px}
+#brandLogo{display:flex;align-items:center;gap:9px;justify-self:start;padding:0;border-radius:8px;color:#f0e5ff;font-size:21px;letter-spacing:-.02em}
+#brandLogo:hover{color:white}
 .track span{color:var(--violet)}
 #mainNav,#cats{gap:26px}
 .header-actions{justify-content:flex-end;gap:6px}
@@ -117,7 +118,8 @@ aside button{color:var(--violet)}
 @media(max-width:690px){
  #mainNav,#cats{gap:clamp(7px,2.5vw,16px)}
  #mainNav a{font-size:13px;white-space:nowrap}
- #brandLogo svg{width:25px;height:25px}
+ #brandLogo svg{width:28px;height:28px}
+ #brandLogo{font-size:18px;gap:7px}
  .header-actions{gap:3px}
  .header-actions button{width:24px;height:28px;border-radius:6px}
  .header-actions svg{width:17px;height:17px}
@@ -241,6 +243,16 @@ body[aria-busy] {cursor:progress}
 @media(prefers-reduced-motion:reduce){
  .carousel-track article img,.carousel-track article .blank{transform:none;transition:none}
 }
+
+.home{max-width:720px;margin:auto;text-align:center;padding:24px 18px 34px}
+.home-mark{width:76px;height:76px;margin:0 auto 22px;display:block}
+.home small{color:var(--violet)}
+.home h1{font-size:clamp(52px,7vw,84px);margin:8px 0 16px}
+.home p{font-size:clamp(15px,1.6vw,18px);line-height:1.65;max-width:580px;margin:0 auto}
+.home-links{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin-top:34px}
+.home-links a{padding:11px 24px;border:1px solid #c7a9ff38;border-radius:999px;background:#c7a9ff0d;color:#e2daef}
+.home-links a:hover{border-color:#c7a9ff74;background:#c7a9ff1f;color:white}
+@media(max-height:620px){.home-mark{width:52px;height:52px;margin-bottom:12px}.home h1{font-size:46px}.home-links{margin-top:20px}}
 
 .news-open > :is(#tabs,#display,#pager){display:none!important}
 .news-open #addTitle{visibility:hidden}
@@ -441,8 +453,8 @@ body[aria-busy] {cursor:progress}
 }
 </style>
 <header>
- <a id="brandLogo" href="/" aria-label="Nami, vai alla libreria" title="Nami">
-  <svg aria-hidden="true" viewBox="0 0 40 40" width="30" height="30"><rect width="40" height="40" rx="9" fill="#14141f"/><path d="M5 28L12 12L20 28L28 12L35 28" stroke="#c7a9ff" stroke-width="5" fill="none" stroke-linejoin="round"/></svg>
+ <a id="brandLogo" href="/" aria-label="Nami, vai alla Home" title="Nami">
+  <svg aria-hidden="true" viewBox="0 0 40 40" width="34" height="34"><rect width="40" height="40" rx="10" fill="#14141f"/><path d="M5 17c4.5-6 9-6 13.5 0S27.5 23 35 17" stroke="#c7a9ff" stroke-width="3.4" fill="none" stroke-linecap="round"/><path d="M5 26c4.5-6 9-6 13.5 0S27.5 32 35 26" stroke="#ffda7b" stroke-width="3.4" fill="none" stroke-linecap="round" opacity=".85"/></svg><span>Nami</span>
  </a>
  <div id="mainNav" role="navigation" aria-label="Sezioni principali">
   <div id="cats"></div><a id="newsLink" href="/news/">News</a>
@@ -1028,6 +1040,16 @@ function navigate(){
    return
   }
   leaveNews()
+  if(url.pathname==='/'){
+   cat=savedCategory()
+   if(!groups[cat])cat=2
+   base=route='/'
+   searching=false
+   renderHome()
+   paintedBase=base;paintedList=list;paintedSize=innerWidth+'x'+innerHeight
+   document.title='Nami — Film, Serie e Anime'
+   return
+  }
   const [group,section]=url.pathname.split('/').filter(Boolean)
   cat=group?groups.indexOf(group):savedCategory()
   if(!groups[cat])cat=savedCategory()
@@ -1157,7 +1179,7 @@ onkeydown=e=>{
 let resizeTimer
 onresize=()=>{
  clearTimeout(resizeTimer)
- resizeTimer=setTimeout(()=>{if(ready&&!busy&&!modal.open){if(!newsPanel.hidden){renderNews();return}render();paintedBase=base;paintedSize=innerWidth+"x"+innerHeight}},100)
+ resizeTimer=setTimeout(()=>{if(ready&&!busy&&!modal.open){if(!newsPanel.hidden){renderNews();return}if(base==='/'){renderHome();return}render();paintedBase=base;paintedSize=innerWidth+"x"+innerHeight}},100)
 }
 function link(url,label,active){
  return '<a href="'+(portable?'#':'')+url+'" '+(active?'class="on" aria-current="page"':'')+'>'+label+'</a>'
@@ -1319,6 +1341,19 @@ function mountCarousel(track,shelfKey,start){
  },{passive:false})
 }
 
+function renderHome(){
+ gallery.hidden=true
+ hero.hidden=true
+ pager.hidden=true
+ cats.innerHTML=types.map((t,i)=>link(path(i,0),t,false)).join('')
+ tabs.innerHTML=''
+ grid.hidden=false
+ grid.innerHTML='<section class="home">'+
+  '<svg class="home-mark" aria-hidden="true" viewBox="0 0 40 40"><rect width="40" height="40" rx="10" fill="#14141f"/><path d="M5 17c4.5-6 9-6 13.5 0S27.5 23 35 17" stroke="#c7a9ff" stroke-width="3.4" fill="none" stroke-linecap="round"/><path d="M5 26c4.5-6 9-6 13.5 0S27.5 32 35 26" stroke="#ffda7b" stroke-width="3.4" fill="none" stroke-linecap="round" opacity=".85"/></svg>'+
+  '<small>Chi siamo</small><h1>Nami</h1>'+
+  '<p>Nami è un tracker essenziale per Film, Serie e Anime, con News personalizzate. Trovi e aggiorni un titolo in pochi gesti, senza rumore intorno.</p>'+
+  '<div class="home-links">'+types.map((t,i)=>link(path(i,0),t,false)).join('')+link('/news/','News',false)+'</div></section>'
+}
 let gridCache
 function render(){
  const ranked=filter===4&&!searching
