@@ -246,27 +246,27 @@ body[aria-busy] {cursor:progress}
 
 .wordmark{font-size:24px;font-weight:800;letter-spacing:-.04em;color:#f4f1ff}
 .wordmark .dot{color:#ffda7b}
-.home{width:100%;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);grid-template-rows:1fr auto;column-gap:clamp(28px,5vw,80px);align-items:center;padding:10px 0 6px}
+.home{width:100%;height:100%;min-height:0;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);grid-template-rows:auto auto;align-content:center;row-gap:18px;column-gap:clamp(28px,5vw,80px);align-items:center;padding:6px 0}
 .home-copy small{color:var(--violet)}
-.home-copy h1{font-size:clamp(48px,6.2vw,88px);line-height:.98;margin:14px 0 20px}
+.home-copy h1{font-size:clamp(40px,min(6.2vw,11vh),88px);line-height:.98;margin:14px 0 20px}
 .home-copy p{font-size:clamp(15px,1.5vw,18px);line-height:1.6;max-width:480px}
 .home-cta{display:flex;gap:10px;margin-top:32px;flex-wrap:wrap}
 .home-cta a{padding:12px 22px;border:1px solid #c7a9ff38;border-radius:999px;color:#e2daef;background:#c7a9ff0d}
 .home-cta a.primary-link{background:var(--violet);color:#1b1324;border-color:transparent}
 .home-cta a:hover{filter:brightness(1.12)}
-.home-covers{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;max-width:520px;justify-self:end;width:100%}
-.home-covers img{width:100%;height:auto;aspect-ratio:.69;box-shadow:0 14px 34px #000a}
+.home-covers{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,minmax(0,1fr));gap:14px;max-width:520px;justify-self:end;width:100%;height:min(54dvh,520px)}
+.home-covers img{width:100%;height:100%;min-height:0;object-fit:cover;box-shadow:0 14px 34px #000a}
 .home-covers img:nth-child(2){transform:translateY(14px)}
 .home-covers img:nth-child(5){transform:translateY(14px);box-shadow:0 0 0 1.5px #ffda7b,0 14px 34px #000a}
 .home-covers img:nth-child(3n){transform:translateY(28px)}
-.home-sections{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:44px;border-top:1px solid #ffffff1c}
+.home-sections{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:0;border-top:1px solid #ffffff1c}
 .home-section{padding:18px 6px 4px;display:flex;flex-direction:column;gap:4px}
 .home-section b{font-size:19px;color:#f4f1ff}
 .home-section span{color:var(--dim);font-size:13px;font-weight:500}
 .home-section:hover b{color:var(--violet)}
 @media(max-width:850px){
  .home{grid-template-columns:1fr;row-gap:26px}
- .home-covers{max-width:420px;justify-self:start}
+ .home-covers{max-width:420px;justify-self:start;height:min(30dvh,320px)}
  .home-covers img:nth-child(n){transform:none}
  .home-sections{grid-template-columns:repeat(2,1fr);margin-top:8px}
  .home-copy h1{font-size:46px}
@@ -277,6 +277,8 @@ body[aria-busy] {cursor:progress}
  .home-sections{margin-top:24px}
  .home-covers{max-width:440px}
 }
+main:has(.home){flex:1;min-height:0}
+#grid:has(.home){width:100%;height:100%;min-height:0}
 
 .news-open > :is(#tabs,#display,#pager){display:none!important}
 .news-open #addTitle{visibility:hidden}
@@ -1381,7 +1383,7 @@ function renderHome(){
  }
  grid.innerHTML='<section class="home"><div class="home-copy">'+
   '<small>Film · Serie · Anime</small><h1>Dove eri<br>rimasto?</h1>'+
-  '<p>Nami tiene il segno per te: episodi, minuti e voti dei tuoi titoli, con le prossime uscite sempre a portata di mano.</p>'+
+  '<p>Nami tiene il segno per te: episodi, minuti e voti dei tuoi titoli, con le prossime uscite sempre a portata di mano.</p></div>'+
   '<div class="home-covers" aria-hidden="true">'+covers.map(x=>'<img alt="" src="'+pics[x.id]+'">').join('')+'</div>'+
   '<div class="home-sections">'+[0,1,2].map(section).join('')+
   '<a class="home-section" href="'+(portable?'#':'')+'/news/"><b>News</b><span>Uscite e annunci</span></a></div></section>'
