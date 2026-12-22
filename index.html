@@ -262,6 +262,12 @@ main:has(.home){flex:1;min-height:0}
 .wheel-bar i{display:block;height:100%;background:var(--violet);border-radius:99px;transition:width .3s}
 .home-cta{display:inline-block;margin-top:14px;padding:14px 38px;border-radius:999px;background:var(--violet);color:#1b1324;font-size:16px}
 .home-cta:hover{filter:brightness(1.1)}
+.home h1{flex:none;display:block;overflow:visible;line-height:1.2;padding-bottom:2px;white-space:normal;text-wrap:balance}
+.home.home h1{font-size:clamp(28px,min(4.2vw,6.4dvh),52px);letter-spacing:-.035em;margin:0}
+.home.home .home-sub{font-size:clamp(14px,min(1.35vw,2.3dvh),17px);line-height:1.5;margin:8px auto 0;text-wrap:balance}
+.home.home .wheel-caption b{font-size:18px}.home.home .wheel-caption span{font-size:13px}
+.home.home .home-cta{font-size:15px;padding:12px 32px;margin-top:14px}
+.home.home .home-note{display:block;margin-top:8px;font-size:11px;opacity:.65}
 .home-note{display:block;margin-top:12px;color:var(--dim);font-size:13px;font-weight:500;letter-spacing:0;text-transform:none}
 @media(max-width:850px){
  .home h1{font-size:clamp(30px,9vw,44px)}
@@ -1583,8 +1589,8 @@ function renderHome(){
   let n=Math.floor(Math.random()*pool.length);if(n===last&&pool.length>1)n=(n+1)%pool.length
   window.homeStart=n;try{localStorage.namiHomeStart=n}catch{}}
  const from=window.homeStart%(pool.length||1),wheel=[...pool.slice(from),...pool.slice(0,from)].slice(0,14)
- grid.innerHTML='<section class="home"><h1>Dove eri rimasto?</h1>'+
-  '<p class="home-sub">Film, serie e anime in un’unica libreria. Segni dove sei arrivato e riparti da lì.</p>'+
+ grid.innerHTML='<section class="home"><h1>Dov’eri rimasto?</h1>'+
+  '<p class="home-sub">Film, serie e anime in un’unica libreria. Scopri e segui le uscite.</p>'+
   '<div class="wheel" aria-label="Copertine della libreria">'+wheel.map((x,i)=>'<button class="wheel-item" data-i="'+i+'" aria-label="'+esc(x.t)+'"><img alt="" src="'+pics[x.id]+'" draggable="false"></button>').join('')+'</div>'+
   '<div class="wheel-caption"><b></b><span></span><div class="wheel-bar"><i></i></div></div>'+
   '<a class="home-cta" href="'+(portable?'#':'')+path(savedCategory(),0)+'">Inizia gratis</a>'+
