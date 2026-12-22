@@ -252,14 +252,7 @@ main:has(.home){flex:1;min-height:0}
 .home-copy{align-self:center}
 .home-copy h1{font-size:clamp(40px,min(4.8vw,9dvh),72px);line-height:.98;margin:0 0 24px}
 .home-copy p{font-size:clamp(15px,1.4vw,18px);line-height:1.65;max-width:440px;margin:0}
-.home-menu{align-self:center;display:flex;flex-direction:column}
-.home-row{display:grid;grid-template-columns:1fr auto 28px;align-items:baseline;gap:18px;padding:14px 4px;border-bottom:1px solid #ffffff1a}
-.home-row:first-child{border-top:1px solid #ffffff1a}
-.home-row b{font-size:clamp(20px,2vw,28px);letter-spacing:-.02em;color:#f4f1ff;transition:color .18s,transform .18s}
-.home-row span{color:var(--dim);font-size:13px;font-weight:500}
-.home-row em{font-style:normal;color:var(--violet);opacity:0;transition:opacity .18s}
-.home-row:hover b{color:var(--violet);transform:translateX(6px)}
-.home-row:hover em{opacity:1}
+.home-detail{align-self:center;border-left:1px solid #ffffff1a;padding-left:clamp(28px,3.5vw,52px)}
 .home-strip{grid-column:1/-1;display:flex;gap:12px;justify-content:space-between;overflow:hidden;padding:6px 2px 2px;mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
 .home-strip img{width:auto;height:min(17dvh,150px);aspect-ratio:.69;object-fit:cover;border-radius:8px;box-shadow:0 12px 28px #000a;flex:none}
 .home-strip img:nth-child(odd){transform:rotate(-1.6deg)}
@@ -267,10 +260,14 @@ main:has(.home){flex:1;min-height:0}
 @media(max-width:850px){
  .home{grid-template-columns:1fr;row-gap:20px}
  .home-copy h1{font-size:46px}
- .home-row{padding:12px 2px}
- .home-row b{font-size:24px}
- .home-strip img{width:auto;height:96px}
+   .home-strip img{width:auto;height:96px}
 }
+
+.home-detail h2{font-size:clamp(22px,2.2vw,30px);letter-spacing:-.02em;margin:0 0 18px;color:#f4f1ff}
+.home-detail p{font-size:clamp(14px,1.25vw,16.5px);line-height:1.75;color:#cfcadd;margin:0 0 16px}
+.home-detail p:last-child{margin-bottom:0}
+.home-detail b{color:var(--violet);font-weight:700}
+@media(max-width:850px){.home-detail{border-left:0;padding-left:0}}
 
 .news-open > :is(#tabs,#display,#pager){display:none!important}
 .news-open #addTitle{visibility:hidden}
@@ -1368,18 +1365,12 @@ function renderHome(){
  grid.hidden=false
  const active=list.filter(x=>!x.deleted)
  const strip=[0,1,2].flatMap(c=>active.filter(x=>x.c===c&&pics[x.id]).slice(0,4))
- const row=(label,href,meta)=>'<a class="home-row" href="'+href+'"><b>'+label+'</b><span>'+meta+'</span><em>→</em></a>'
- const section=i=>{
-  const items=active.filter(x=>x.c===i)
-  const going=items.filter(x=>x.s===0).length
-  return row(types[i],(portable?'#':'')+path(i,0),items.length+' titoli'+(going?' · '+going+' in corso':''))
- }
  grid.innerHTML='<section class="home"><div class="home-copy">'+
   '<h1>Dove eri<br>rimasto?</h1>'+
   '<p>Nami tiene il segno per te: episodi, minuti e voti dei tuoi titoli, con le prossime uscite sempre a portata di mano.</p></div>'+
-  '<div class="home-menu">'+[0,1,2].map(section).join('')+
-  row('News',(portable?'#':'')+'/news/','Uscite e annunci')+
-  row('Top 50',(portable?'#':'')+'/top-50/','La tua classifica')+'</div>'+
+  '<div class="home-detail"><h2>Tutta la tua libreria, in ordine.</h2>'+
+  '<p>Ogni titolo ha il suo posto: <b>Continua</b> per quello che stai guardando, <b>In pausa</b> per quello che riprenderai, <b>Completati</b> per quello che hai finito. Segni episodi e minuti con un tocco, dai un voto e la tua <b>Top 50</b> si aggiorna da sola.</p>'+
+  '<p>La sezione <b>News</b> segue le uscite dei titoli che ti interessano, così sai quando arriva una nuova stagione senza doverla cercare. Con un account, libreria e seguiti ti accompagnano su ogni dispositivo.</p></div>'+
   '<div class="home-strip" aria-hidden="true">'+strip.map(x=>'<img alt="" src="'+pics[x.id]+'">').join('')+'</div></section>'
 }
 let gridCache
