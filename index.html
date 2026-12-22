@@ -269,6 +269,11 @@ main:has(.home){flex:1;min-height:0}
 .home-detail b{color:var(--violet);font-weight:700}
 @media(max-width:850px){.home-detail{border-left:0;padding-left:0}}
 
+.home-cta{display:inline-block;margin-top:30px;padding:14px 34px;border-radius:999px;background:var(--violet);color:#1b1324;font-size:16px}
+.home-cta:hover{filter:brightness(1.1)}
+.home-note{display:block;margin-top:14px;color:var(--dim);font-size:13px;font-weight:500;letter-spacing:0;text-transform:none}
+.home-punch{font-size:clamp(17px,1.6vw,20px)!important;color:#f4f1ff!important;font-weight:700}
+
 .news-open > :is(#tabs,#display,#pager){display:none!important}
 .news-open #addTitle{visibility:hidden}
 #newsPanel{width:var(--w);min-height:0;flex:1;display:flex;flex-direction:column}
@@ -1367,10 +1372,13 @@ function renderHome(){
  const strip=[0,1,2].flatMap(c=>active.filter(x=>x.c===c&&pics[x.id]).slice(0,4))
  grid.innerHTML='<section class="home"><div class="home-copy">'+
   '<h1>Dove eri<br>rimasto?</h1>'+
-  '<p>Nami tiene il segno per te: episodi, minuti e voti dei tuoi titoli, con le prossime uscite sempre a portata di mano.</p></div>'+
-  '<div class="home-detail"><h2>Tutta la tua libreria, in ordine.</h2>'+
-  '<p>Ogni titolo ha il suo posto: <b>Continua</b> per quello che stai guardando, <b>In pausa</b> per quello che riprenderai, <b>Completati</b> per quello che hai finito. Segni episodi e minuti con un tocco, dai un voto e la tua <b>Top 50</b> si aggiorna da sola.</p>'+
-  '<p>La sezione <b>News</b> segue le uscite dei titoli che ti interessano, così sai quando arriva una nuova stagione senza doverla cercare. Con un account, libreria e seguiti ti accompagnano su ogni dispositivo.</p></div>'+
+  '<p>È la domanda che ti fai ogni sera. Con Nami non te la fai più: apri, guardi, riprendi esattamente da dove avevi lasciato.</p>'+
+  '<a class="home-cta" href="'+(portable?'#':'')+path(savedCategory(),0)+'">Inizia gratis</a>'+
+  '<small class="home-note">Nessuna carta. Nessuna configurazione.</small></div>'+
+  '<div class="home-detail"><h2>Un posto solo. Tutto il resto è rumore.</h2>'+
+  '<p>Film da una parte, serie da un\'altra, anime da un\'altra ancora: gli altri ti fanno lavorare. Nami mette <b>film, serie e anime nella stessa libreria</b>, con episodi, minuti e voti sempre aggiornati con un tocco.</p>'+
+  '<p>E quando esce la nuova stagione del tuo titolo preferito, lo sai da Nami, non dai social tre settimane dopo. La tua <b>Top 50</b> cresce da sola, titolo dopo titolo.</p>'+
+  '<p class="home-punch">Smetti di tenere il conto. Inizia a guardare.</p></div>'+
   '<div class="home-strip" aria-hidden="true">'+strip.map(x=>'<img alt="" src="'+pics[x.id]+'">').join('')+'</div></section>'
 }
 let gridCache
