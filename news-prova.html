@@ -466,6 +466,18 @@ main:has(.home){flex:1;min-height:0}
  .news-spotlight-meta{font-size:9px}
  .news-spotlight-copy strong{font-size:12px}
 }
+
+.news-home:has(.news-stage){display:flex;flex-direction:column;gap:10px}
+.news-stage{width:100%;display:flex;flex-direction:column;align-items:center;gap:14px;--h:min(16.5dvh,148px);--feature:min(29dvh,238px)}
+.news-stage main{width:100%}
+.news-hero .track p{margin:8px 0 18px}
+.news-hero .stand .news-placeholder{width:100%;height:100%}
+.news-stage .carousel-track article footer{justify-content:center;margin-top:6px}
+.news-stage [data-news-select].selected img{box-shadow:0 0 0 1.5px #ffda7b,0 1px 18px #ffda7b42}
+
+.news-stage .carousel-track footer>span{position:static;width:auto;height:auto;clip-path:none;overflow:visible}
+.news-stage .carousel-track .news-placeholder{height:var(--h);aspect-ratio:auto}
+.news-stage .carousel-track footer{font-size:12px}
 </style>
 <header>
  <a id="brandLogo" href="/" aria-label="Nami, vai alla Home" title="Nami">
@@ -825,13 +837,41 @@ function distinctNews(entries,fingerprints){
  })
 }
 
+let newsStage=[],newsSelectedId='',newsStageScroll=0
+function newsStageLabel(entry,index){
+ if(index===0)return 'In evidenza'
+ return entry.item.kind==='episode'?'Nuovo episodio':'In arrivo'
+}
+function newsHeroHTML(entry,index){
+ const {item,reasons}=entry
+ const year=(item.vintage||item.date||'').slice(0,4)
+ const format=item.kind==='episode'?'Anime':({TV:'Serie',movie:'Film',ONA:'Online',OAV:'OAV',special:'Speciale'}[item.format]||'Première')
+ const right=item.kind==='episode'?'Episodio '+item.episode:formatNewsDate(item)
+ const credit=[...item.director,...item.studio].slice(0,2).join(' · ')||sourceName(item)
+ const secondary=['Calendario',newsHref('scopri',1,'','release')]
+ return '<div class="details"><small>'+esc(newsStageLabel(entry,index))+'</small>'+
+  '<h1 title="'+esc(item.title)+'">'+esc(item.title)+'</h1>'+
+  '<p>'+esc(format+(year?' · '+year:''))+'</p></div>'+
+  '<button class="stand" data-news-item="'+esc(item.id)+'" aria-label="Vedi scheda '+esc(item.title)+'">'+newsImage(item)+'</button>'+
+  '<div class="track"><div class="row">'+esc(right)+'</div>'+
+  '<p>'+esc(reasons[0]?reasons[0]+' · '+credit:credit)+'</p>'+
+  '<div class="row"><button class="primary" data-news-item="'+esc(item.id)+'">Vedi scheda</button>'+
+  '<button data-news-go="'+esc(secondary[1])+'">'+esc(secondary[0])+'</button></div></div>'
+}
+function paintNewsHero(){
+ const index=Math.max(0,newsStage.findIndex(e=>e.item.id===newsSelectedId))
+ const hero=newsPanel.querySelector('.news-hero')
+ if(hero&&newsStage[index])hero.innerHTML=newsHeroHTML(newsStage[index],index)
+ newsPanel.querySelectorAll('[data-news-select]').forEach(el=>{
+  el.classList.toggle('selected',el.dataset.newsSelect===newsSelectedId)
+ })
+}
 function renderNewsHome(items,tracked){
  newsPages=1
  const entries=items.map(item=>({item,reasons:relatedNews(item,tracked)}))
  const followed=entries.filter(entry=>entry.reasons.length)
  const main=followed[0]||entries.find(entry=>entry.item.cover||entry.item.image)||entries[0]
  if(!main)return newsEmpty(newsData?'Nessuna uscita disponibile':newsError?'Feed non disponibile':'Caricamento delle uscite…')
-
  const available=entries.filter(({item})=>item.id!==main.item.id)
  const upcoming=distinctNews(available.filter(({item})=>item.kind==='release'),
   item=>{
@@ -839,45 +879,42 @@ function renderNewsHome(items,tracked){
    const names=[item.title,...item.aliases]
    return names.map(name=>item.date+' '+item.format+' '+newsKey(name).replace(/ \d+$/,''))
   })
- upcoming.sort((a,b)=>Number(Boolean(b.reasons.length))-Number(Boolean(a.reasons.length)))
+ upcoming.sort((a,b)=>Number(Boolean(b.item.cover||b.item.image))-Number(Boolean(a.item.cover||a.item.image))||Number(Boolean(b.reasons.length))-Number(Boolean(a.reasons.length)))
  const recent=distinctNews(available.filter(({item})=>item.kind==='episode'&&!/\bmini anime\b/i.test(item.title)),
   item=>[seriesName(item.title)])
- const compact=innerWidth<=680
- const short=innerHeight<480
- const upcomingCount=short?1:compact?2:3
- const recentCount=short?(compact?2:4):compact?3:6
- const mainCredit=[...main.item.director,...main.item.studio].slice(0,2).join(' · ')
- const personalLink=followed.length>1?link(newsHref(personalNewsTab),'Tutte le tue uscite ›',false):
-  link(newsHref('seguiti'),'Gestisci seguiti ›',false)
- const upcomingLink=link(newsHref('scopri',1,'','release'),'Calendario ›',false)
- const recentLink=link(newsHref('scopri',1,'','episode'),'Tutti gli episodi ›',false)
-
- return `<div class="news-home">
-   <section class="news-main">
-    <div class="news-section-title"><h2>In evidenza</h2>${personalLink}</div>
-    <button class="news-card news-spotlight" data-news-item="${esc(main.item.id)}">
-     <span class="news-spotlight-copy">
-      <span class="news-kicker">${esc(main.reasons[0]||'Da scoprire')}</span>
-      <strong>${esc(main.item.title)}</strong>
-      <span class="news-spotlight-meta">${esc(newsDateLabel(main.item))}</span>
-      ${mainCredit?`<span class="news-spotlight-credit">${esc(mainCredit)}</span>`:''}
-      <span class="news-spotlight-action">Vedi scheda <span aria-hidden="true">→</span></span>
-     </span>
-     ${newsImage(main.item)}
-    </button>
-   </section>
-   <section class="news-upcoming">
-    <div class="news-section-title"><h2>In arrivo</h2>${upcomingLink}</div>
-    <div class="news-agenda">${upcoming.length?upcoming.slice(0,upcomingCount).map(entry=>newsCard(entry,'news-agenda-item')).join(''):
-     newsEmpty('In attesa di nuove date')}</div>
-   </section>
-   <section class="news-recent">
-    <div class="news-section-title"><h2>Episodi recenti</h2>${recentLink}</div>
-    <div class="news-episode-shelf" style="--episode-columns:${recentCount}">${recent.length?
-     recent.slice(0,recentCount).map(entry=>newsCard(entry,'news-episode')).join(''):
-     newsEmpty('Nessun episodio recente')}</div>
-   </section>
- </div>`
+ newsStage=[main,...upcoming]
+ if(!newsStage.some(e=>e.item.id===newsSelectedId))newsSelectedId=main.item.id
+ const index=newsStage.findIndex(e=>e.item.id===newsSelectedId)
+ const cards=newsStage.map(entry=>{
+  const {item}=entry
+  const date=item.date.length===10||item.date.length>10?dateShort.format(new Date(item.date.length===10?item.date+'T12:00:00Z':item.date)):item.date
+  return '<article><button data-news-select="'+esc(item.id)+'" aria-label="'+esc(item.title)+'" title="'+esc(item.title)+'">'+
+   newsImage(item)+'<b>'+esc(item.title)+'</b></button>'+
+   '<footer><span>'+esc(date)+'</span></footer></article>'
+ }).join('')
+ return '<div class="news-home"><div class="news-stage"><section id="hero" class="news-hero">'+newsHeroHTML(newsStage[index],index)+'</section>'+
+  '<main><div class="shelf carousel-shelf"><div class="carousel-track" role="region" aria-label="Uscite in arrivo, scorri orizzontalmente" tabindex="0">'+
+  cards+'</div></div></main></div></div>'
+}
+function mountNewsStage(){
+ const track=newsPanel.querySelector('.news-stage .carousel-track')
+ if(!track)return
+ mountCarousel(track,'news-stage',0)
+ track.scrollLeft=newsStageScroll
+ paintNewsHero()
+ let timer
+ track.addEventListener('scroll',()=>{
+  newsStageScroll=track.scrollLeft
+  clearTimeout(timer)
+  timer=setTimeout(()=>{
+   if(!track.isConnected)return
+   const step=cardStep(track)
+   const i=Math.max(0,Math.min(newsStage.length-1,Math.round(track.scrollLeft/step)))
+   if(newsStage[i]&&newsStage[i].item.id!==newsSelectedId){
+    newsSelectedId=newsStage[i].item.id;paintNewsHero()
+   }
+  },140)
+ },{passive:true})
 }
 
 function renderNews(){
@@ -940,6 +977,7 @@ function renderNews(){
   if(replacement){replacement.focus({preventScroll:true});replacement.setSelectionRange(oldSelection,oldSelectionEnd)}
  }
  updateNewsSuggestions()
+ mountNewsStage()
 }
 function renderNewsDetail(item,tracked){
  const trackedNames=(item.aliases||[item.title]).map(seriesName)
@@ -978,6 +1016,15 @@ newsPanel.addEventListener('click',event=>{
  const button=event.target.closest('button')
  if(!button)return
  if(button.dataset.step)newsSlide(Number(button.dataset.step))
+ if(button.dataset.newsSelect){
+  newsSelectedId=button.dataset.newsSelect;paintNewsHero()
+  const track=newsPanel.querySelector('.news-stage .carousel-track')
+  if(track){
+   const i=newsStage.findIndex(e=>e.item.id===newsSelectedId)
+   track.scrollTo({left:i*cardStep(track),behavior:shelfMotion.matches?'instant':'smooth'})
+  }
+ }
+ if(button.dataset.newsGo)go(button.dataset.newsGo)
  if(button.dataset.newsItem){
   const item=newsItems().find(x=>x.id===button.dataset.newsItem)
   if(item)newsEnter(item)
@@ -1866,82 +1913,4 @@ async function drain(){
  }
 }
 init()
-</script>
-<style>
-.news-stage{width:100%;display:flex;flex-direction:column;align-items:center;gap:14px;--h:min(16.5dvh,148px);--feature:min(29dvh,238px)}
-.news-stage main{width:100%}
-.news-hero .track p{margin:8px 0 18px}
-.news-hero .stand .news-placeholder{width:100%;height:100%}
-.news-stage .carousel-track footer{font-size:12px;justify-content:center;margin-top:6px}
-.news-stage .carousel-track footer>span{position:static;width:auto;height:auto;clip-path:none;overflow:visible}
-.news-stage .carousel-track .news-placeholder{height:var(--h)}
-.news-stage [data-np-select].selected img{box-shadow:0 0 0 1.5px #ffda7b,0 1px 18px #ffda7b42}
-.news-home:has(.news-stage){display:flex;flex-direction:column;gap:10px}
-</style>
-<script>
-(function(){
- let stage=[],sel=''
- function heroHTML(entry,index){
-  const item=entry.item
-  const year=(item.vintage||item.date||'').slice(0,4)
-  const format={TV:'Serie',movie:'Film',ONA:'Online',OAV:'OAV',special:'Speciale'}[item.format]||'Première'
-  const credit=[...item.director,...item.studio].slice(0,2).join(' · ')||sourceName(item)
-  return '<div class="details"><small>'+(index===0?'In evidenza':'In arrivo')+'</small>'+
-   '<h1 title="'+esc(item.title)+'">'+esc(item.title)+'</h1><p>'+esc(format+(year?' · '+year:''))+'</p></div>'+
-   '<button class="stand" data-news-item="'+esc(item.id)+'" aria-label="Vedi scheda '+esc(item.title)+'">'+newsImage(item)+'</button>'+
-   '<div class="track"><div class="row">'+esc(formatNewsDate(item))+'</div>'+
-   '<p>'+esc(entry.reasons[0]?entry.reasons[0]+' · '+credit:credit)+'</p>'+
-   '<div class="row"><button class="primary" data-news-item="'+esc(item.id)+'">Vedi scheda</button>'+
-   '<button data-np-go="'+esc(newsHref('scopri',1,'','release'))+'">Calendario</button></div></div>'
- }
- function paint(){
-  const i=Math.max(0,stage.findIndex(e=>e.item.id===sel))
-  const hero=newsPanel.querySelector('.news-hero')
-  if(hero&&stage[i])hero.innerHTML=heroHTML(stage[i],i)
-  newsPanel.querySelectorAll('[data-np-select]').forEach(el=>el.classList.toggle('selected',el.dataset.npSelect===sel))
- }
- const original=renderNewsHome
- renderNewsHome=function(items,tracked){
-  const entries=items.map(item=>({item,reasons:relatedNews(item,tracked)}))
-  const followed=entries.filter(e=>e.reasons.length)
-  const main=followed[0]||entries.find(e=>e.item.cover||e.item.image)||entries[0]
-  if(!main)return original(items,tracked)
-  const available=entries.filter(({item})=>item.id!==main.item.id)
-  const upcoming=distinctNews(available.filter(({item})=>item.kind==='release'),item=>{
-   if(item.date.length!==10)return [item.id]
-   return [item.title,...item.aliases].map(n=>item.date+' '+item.format+' '+newsKey(n).replace(/ \d+$/,''))
-  })
-  upcoming.sort((a,b)=>Number(Boolean(b.item.cover||b.item.image))-Number(Boolean(a.item.cover||a.item.image))||Number(Boolean(b.reasons.length))-Number(Boolean(a.reasons.length)))
-  const recent=distinctNews(available.filter(({item})=>item.kind==='episode'&&!/\bmini anime\b/i.test(item.title)),item=>[seriesName(item.title)])
-  stage=[main,...upcoming]
-  if(!stage.some(e=>e.item.id===sel))sel=main.item.id
-  const index=stage.findIndex(e=>e.item.id===sel)
-  const cards=stage.map(({item})=>{
-   const date=item.date.length>=10?dateShort.format(new Date(item.date.length===10?item.date+'T12:00:00Z':item.date)):item.date
-   return '<article><button data-np-select="'+esc(item.id)+'" aria-label="'+esc(item.title)+'" title="'+esc(item.title)+'">'+newsImage(item)+'<b>'+esc(item.title)+'</b></button><footer><span>'+esc(date)+'</span></footer></article>'
-  }).join('')
-  const compact=innerWidth<=680,short=innerHeight<480
-  const recentCount=short?(compact?2:4):compact?3:6
-  const recentLink=link(newsHref('scopri',1,'','episode'),'Tutti gli episodi ›',false)
-  setTimeout(()=>{
-   const track=newsPanel.querySelector('.news-stage .carousel-track')
-   if(track){mountCarousel(track,'news-prova',0);paint()}
-  },0)
-  return '<div class="news-home"><div class="news-stage">'+
-   '<section id="hero" class="news-hero">'+heroHTML(stage[index],index)+'</section>'+
-   '<main><div class="shelf carousel-shelf"><div class="carousel-track" role="region" aria-label="Uscite in arrivo, scorri orizzontalmente" tabindex="0">'+cards+'</div></div></main></div>'+
-   '<section class="news-recent"><div class="news-section-title"><h2>Episodi recenti</h2>'+recentLink+'</div>'+
-   '<div class="news-episode-shelf" style="--episode-columns:'+recentCount+'">'+(recent.length?recent.slice(0,recentCount).map(e=>newsCard(e,'news-episode')).join(''):newsEmpty('Nessun episodio recente'))+'</div></section></div>'
- }
- newsPanel.addEventListener('click',e=>{
-  const b=e.target.closest('button');if(!b)return
-  if(b.dataset.npSelect){
-   sel=b.dataset.npSelect;paint()
-   const track=newsPanel.querySelector('.news-stage .carousel-track')
-   if(track)track.scrollTo({left:stage.findIndex(x=>x.item.id===sel)*cardStep(track),behavior:shelfMotion.matches?'instant':'smooth'})
-  }
-  if(b.dataset.npGo)go(b.dataset.npGo)
- })
-})()
-</script>
-</html>
+</script></html>
