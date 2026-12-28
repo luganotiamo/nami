@@ -2599,6 +2599,39 @@ logo()
  });
 })();
 </script>
+
+<style id="lista-scroll">
+html,body{overflow-y:auto!important;height:auto!important}
+#display{height:auto!important;min-height:0!important}
+#grid .carousel-shelf{overflow:visible!important;height:auto!important;max-height:none!important}
+#grid .carousel-track{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:26px 18px!important;overflow:visible!important;height:auto!important;max-height:none!important;padding:6px 2px 40px}
+#grid .carousel-track article{width:auto!important;height:auto!important}
+#grid .carousel-track article>button{width:100%!important;height:auto!important}
+#grid .carousel-track article img{width:100%!important;height:auto!important;aspect-ratio:2/3;object-fit:cover;display:block}
+#grid .carousel-track footer{display:none!important}
+#grid .carousel-track article>button b{display:none!important}
+#grid .lista-caption{margin-top:8px;text-align:left}
+#grid .lista-caption b{display:block;font-size:14px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#grid .lista-caption span{display:block;font-size:12px;opacity:.65;margin-top:2px}
+</style>
+<script>
+(function(){
+ function captions(){
+  document.querySelectorAll('#grid .carousel-track article[data-entry]').forEach(a=>{
+   if(a.querySelector('.lista-caption'))return;
+   const x=(typeof list!=='undefined')?list[Number(a.dataset.entry)]:null;
+   if(!x)return;
+   const d=document.createElement('div');d.className='lista-caption';
+   d.innerHTML='<b></b><span></span>';
+   d.querySelector('b').textContent=x.t;
+   d.querySelector('span').textContent=x.year||'';
+   a.appendChild(d);
+  });
+ }
+ new MutationObserver(captions).observe(document.body,{childList:true,subtree:true});
+ captions();
+})();
+</script>
 </html><style>
 body:not(.no-logo) #wallOpen{display:none!important}body.no-logo #brandLogo{opacity:.6}body.no-logo #brandLogo:hover,body.no-logo #brandLogo:focus-visible{opacity:1}
 .carousel-track article b{position:static;width:auto;height:auto;margin:7px 0 2px;clip-path:none;display:block;font-size:13px}
