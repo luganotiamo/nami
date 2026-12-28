@@ -2613,8 +2613,8 @@ html,body{overflow-y:auto!important;height:auto!important}
 #grid .lista-caption{margin-top:8px;text-align:left}
 #grid .lista-caption b{display:block;font-size:14px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #grid .lista-caption span{display:block;font-size:12px;opacity:.65;margin-top:2px}
-body:has(#gallery:not([hidden])){overflow:hidden!important;height:100dvh!important}
-body:has(#gallery:not([hidden])) #display{height:calc(100dvh - 212px)!important}
+body:has(#gallery:not([hidden])),body:has(#caldlg:not([hidden])){overflow:hidden!important;height:100dvh!important}
+body:has(#gallery:not([hidden])) #display,body:has(#caldlg:not([hidden])) #display{height:calc(100dvh - 212px)!important}
 
 </style>
 <script>
@@ -2715,7 +2715,7 @@ window.addEventListener('wheel',function(e){
  let trashView=false,trashCat=2;
  function catFromHash(){const m=location.hash.match(/#\/(film|serie|anime)\//);return m?cats.indexOf(m[1]):2}
  function addTab(){
-  const tabs=document.getElementById('tabs');if(!tabs)return;
+  const tabs=document.getElementById('tabs');if(!tabs||![...tabs.querySelectorAll('a')].some(a=>a.textContent==='Top 50'))return;
   let a=tabs.querySelector('[data-cestino]');
   if(!a){a=document.createElement('a');a.textContent='Cestino';a.dataset.cestino='1';a.href='#';
    a.addEventListener('click',e=>{e.preventDefault();trashCat=catFromHash();trashView=true;renderTrash()});
