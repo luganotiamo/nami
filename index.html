@@ -2725,13 +2725,18 @@ window.addEventListener('wheel',function(e){
  }
  function renderTrash(){
   if(!trashView)return;
+  const tabs=document.getElementById('tabs');
+  if(tabs&&![...tabs.querySelectorAll('a')].some(a=>a.textContent==='Top 50')){
+   const c=cats[trashCat];
+   tabs.innerHTML='<a href="#/'+c+'/continua/">Continua</a><a href="#/'+c+'/in-pausa/">In pausa</a><a href="#/'+c+'/completati/">Completati</a><a href="#/'+c+'/top-50/">Top 50</a>';
+  }
   const hero=document.getElementById('hero'),grid=document.getElementById('grid'),gallery=document.getElementById('gallery');
   if(hero)hero.hidden=true; if(gallery)gallery.hidden=true;
   if(!grid)return; grid.hidden=false;
   const rows=(typeof list!=='undefined'?list:[]).filter(x=>x.trashed&&x.c===trashCat);
   grid.innerHTML='<div class="shelf carousel-shelf"><div class="carousel-track" data-trash-ok="1">'+
    (rows.length?rows.map(x=>'<article data-entry="'+x.id+'"><button type="button"><img alt="" src="'+((typeof pics!=='undefined'&&pics[x.id])||'')+'"></button><div class="lista-caption"><b></b><span></span></div></article>').join('')
-   :'<p style="opacity:.6;padding:30px 2px">Cestino vuoto. Trascina una copertina sulla tendina Cestino per farla sparire da ovunque.</p>')+
+   :'<p style="opacity:.6;padding:30px 2px;grid-column:1/-1;font-size:15px">Cestino vuoto. Trascina una copertina sulla tendina Cestino per farla sparire da ovunque.</p>')+
    '</div></div>';
   grid.querySelectorAll('article').forEach(a=>{
    const x=list[Number(a.dataset.entry)];
