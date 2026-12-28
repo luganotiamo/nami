@@ -2542,7 +2542,65 @@ navigate=function(){orig();logo()}
 onpopstate=navigate
 logo()
 })()
-</script></html><style>
+</script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<style>
+#googleLogin{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 14px;border-radius:999px;border:1px solid #ffffff2a;background:#ffffff12;color:inherit;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
+#googleLogin:hover{background:#ffffff20}
+#googleLogin img{width:22px;height:22px;border-radius:50%}
+#googleLogin .g{font-weight:700;background:#fff;color:#222;border-radius:50%;width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;font-size:13px}
+@media(max-width:680px){#googleLogin span.name{display:none}#googleLogin{padding:0 10px}}
+</style>
+<script>
+(function(){
+ firebase.initializeApp({apiKey:"AIzaSyAm8Dyx6TO9KjhI3lyVkj-_KKGE2Z7kmRg",authDomain:"nami-65a4a.firebaseapp.com",projectId:"nami-65a4a",storageBucket:"nami-65a4a.firebasestorage.app",messagingSenderId:"654529891359",appId:"1:654529891359:web:e55f5731e157e56bc5592a"});
+ const auth=firebase.auth(),db=firebase.firestore();
+ const btn=document.createElement('button');btn.id='googleLogin';btn.type='button';
+ const actions=document.querySelector('.header-actions');
+ if(actions)actions.insertBefore(btn,document.getElementById('account'));
+ let user=null,timer=null;
+ function paint(){
+  if(user){btn.innerHTML=(user.photoURL?'<img alt="" src="'+user.photoURL+'">':'<span class="g">G</span>')+'<span class="name">'+(user.displayName||user.email||'Account')+'</span>';btn.title='Connesso come '+(user.email||'')+' — clicca per uscire'}
+  else{btn.innerHTML='<span class="g">G</span><span class="name">Accedi con Google</span>';btn.title='Accedi con Google'}
+ }
+ paint();
+ btn.onclick=async()=>{
+  try{
+   if(user){if(confirm('Uscire da Nami?'))await auth.signOut()}
+   else await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
+  }catch(e){if(e&&e.code!=='auth/popup-closed-by-user')alert('Accesso non riuscito: '+(e.message||e))}
+ };
+ function upload(){
+  if(!user)return;
+  db.collection('users').doc(user.uid).set({
+   library:localStorage.getItem('nami')||'',
+   follows:localStorage.getItem('namiNewsFollows')||'[]',
+   email:user.email||'',updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+  },{merge:true}).catch(()=>{});
+ }
+ const origSet=localStorage.setItem.bind(localStorage);
+ localStorage.setItem=function(k,v){origSet(k,v);if(user&&(k==='nami'||k==='namiNewsFollows')){clearTimeout(timer);timer=setTimeout(upload,1200)}};
+ auth.onAuthStateChanged(async u=>{
+  user=u;paint();
+  if(!u)return;
+  try{
+   const snap=await db.collection('users').doc(u.uid).get();
+   const data=snap.exists?snap.data():null;
+   if(data&&data.library&&data.library!==localStorage.getItem('nami')){
+    if(sessionStorage.getItem('namiGoogleSync')!==u.uid){
+     sessionStorage.setItem('namiGoogleSync',u.uid);
+     origSet('nami',data.library);
+     if(data.follows)origSet('namiNewsFollows',data.follows);
+     location.reload();return;
+    }
+   }else upload();
+  }catch(e){}
+ });
+})();
+</script>
+</html><style>
 body:not(.no-logo) #wallOpen{display:none!important}body.no-logo #brandLogo{opacity:.6}body.no-logo #brandLogo:hover,body.no-logo #brandLogo:focus-visible{opacity:1}
 .carousel-track article b{position:static;width:auto;height:auto;margin:7px 0 2px;clip-path:none;display:block;font-size:13px}
 .carousel-track footer{font-size:11px}
