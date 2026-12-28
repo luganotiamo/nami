@@ -2698,7 +2698,7 @@ window.addEventListener('wheel',function(e){
    if(v===null)return;
    const vote=Number(String(v).replace(',','.'));
    if(!(vote>=1&&vote<=10)){alert('Voto non valido: da 1 a 10.');return}
-   x.vote=vote;
+   x.vote=vote;x.s=2;if(x.n>=x.m)x.n=Math.max(0,x.m-1);
   }else{
    x.deleted=false;x.trashed=false;x.s=target;
    if(target!==3&&x.n>=x.m)x.n=Math.max(0,x.m-1);
