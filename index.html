@@ -2632,6 +2632,12 @@ html,body{overflow-y:auto!important;height:auto!important}
  captions();
 })();
 </script>
+
+<script id="lista-wheel">
+window.addEventListener('wheel',function(e){
+ if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){e.preventDefault();e.stopPropagation();window.scrollBy(0,e.deltaY*(e.deltaMode===1?33:1));}
+},{capture:true,passive:false});
+</script>
 </html><style>
 body:not(.no-logo) #wallOpen{display:none!important}body.no-logo #brandLogo{opacity:.6}body.no-logo #brandLogo:hover,body.no-logo #brandLogo:focus-visible{opacity:1}
 .carousel-track article b{position:static;width:auto;height:auto;margin:7px 0 2px;clip-path:none;display:block;font-size:13px}
