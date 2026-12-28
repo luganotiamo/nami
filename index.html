@@ -2638,6 +2638,72 @@ window.addEventListener('wheel',function(e){
  if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){e.preventDefault();e.stopPropagation();window.scrollBy(0,e.deltaY*(e.deltaMode===1?33:1));}
 },{capture:true,passive:false});
 </script>
+
+<style id="drag-zones-style">
+#dragZones{position:fixed;left:0;right:0;bottom:0;z-index:9999;display:none;grid-template-columns:repeat(4,1fr);gap:10px;padding:14px}
+#dragZones.on{display:grid}
+#dragZones div{height:110px;border:1.5px dashed #ffffff55;border-radius:16px;background:#14141c99;backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:600;color:#fff;transition:background .15s,border-color .15s}
+#dragZones div.hot{background:#a78bfa55;border-color:#a78bfa}
+#dragGhost{position:fixed;z-index:10000;width:110px;aspect-ratio:2/3;object-fit:cover;border-radius:10px;pointer-events:none;opacity:.92;box-shadow:0 18px 50px #000a;transform:translate(-50%,-60%) rotate(-3deg)}
+</style>
+<script id="drag-zones">
+(function(){
+ const zones=document.createElement('div');zones.id='dragZones';
+ zones.innerHTML='<div data-s="0">Continua</div><div data-s="1">In pausa</div><div data-s="3">Completati</div><div data-s="4">Top 50</div>';
+ document.body.appendChild(zones);
+ let drag=null;
+ document.addEventListener('pointerdown',e=>{
+  const art=e.target.closest('#grid article[data-entry]');
+  const heroEl=e.target.closest('#hero .stand');
+  const id=art?Number(art.dataset.entry):(heroEl&&document.getElementById('hero')?Number(document.getElementById('hero').dataset.entry):NaN);
+  if(!Number.isFinite(id)||e.button!==0)return;
+  const img=(art||heroEl).querySelector('img');
+  drag={id,x:e.clientX,y:e.clientY,img:img?img.src:'',active:false,ghost:null};
+ });
+ document.addEventListener('pointermove',e=>{
+  if(!drag)return;
+  if(!drag.active&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>10){
+   drag.active=true;zones.classList.add('on');
+   if(drag.img){drag.ghost=document.createElement('img');drag.ghost.id='dragGhost';drag.ghost.src=drag.img;document.body.appendChild(drag.ghost)}
+  }
+  if(drag.active){
+   if(drag.ghost){drag.ghost.style.left=e.clientX+'px';drag.ghost.style.top=e.clientY+'px'}
+   zones.querySelectorAll('div').forEach(z=>{
+    const r=z.getBoundingClientRect();
+    z.classList.toggle('hot',e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom);
+   });
+   e.preventDefault();
+  }
+ },{passive:false});
+ document.addEventListener('pointerup',e=>{
+  if(!drag)return;
+  const wasActive=drag.active,id=drag.id;
+  const hot=zones.querySelector('div.hot');
+  zones.classList.remove('on');
+  zones.querySelectorAll('div').forEach(z=>z.classList.remove('hot'));
+  if(drag.ghost)drag.ghost.remove();
+  drag=null;
+  if(!wasActive)return;
+  const block=ev=>{ev.stopPropagation();ev.preventDefault();document.removeEventListener('click',block,true)};
+  document.addEventListener('click',block,true);
+  setTimeout(()=>document.removeEventListener('click',block,true),350);
+  if(!hot||typeof list==='undefined'||!list[id])return;
+  const target=Number(hot.dataset.s),x={...list[id]};
+  if(target===4){
+   const v=prompt('Voto per la Top 50 (da 1 a 10):',x.vote||'');
+   if(v===null)return;
+   const vote=Number(String(v).replace(',','.'));
+   if(!(vote>=1&&vote<=10)){alert('Voto non valido: da 1 a 10.');return}
+   x.vote=vote;
+  }else{
+   x.s=target;
+   if(target!==3&&x.n>=x.m)x.n=Math.max(0,x.m-1);
+  }
+  if(typeof save==='function')save(x);
+ });
+ document.addEventListener('dragstart',e=>{if(e.target.closest('#grid article'))e.preventDefault()});
+})();
+</script>
 </html><style>
 body:not(.no-logo) #wallOpen{display:none!important}body.no-logo #brandLogo{opacity:.6}body.no-logo #brandLogo:hover,body.no-logo #brandLogo:focus-visible{opacity:1}
 .carousel-track article b{position:static;width:auto;height:auto;margin:7px 0 2px;clip-path:none;display:block;font-size:13px}
