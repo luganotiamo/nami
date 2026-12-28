@@ -2699,7 +2699,7 @@ window.addEventListener('wheel',function(e){
    x.s=target;
    if(target!==3&&x.n>=x.m)x.n=Math.max(0,x.m-1);
   }
-  if(typeof save==='function')save(x);
+  if(x.n===x.m)x.s=3;if(x.s===3)x.n=x.m;if(typeof applyChange==='function')applyChange(x.id,x,typeof base!=='undefined'?base:location.hash.slice(1));
  });
  document.addEventListener('dragstart',e=>{if(e.target.closest('#grid article'))e.preventDefault()});
 })();
