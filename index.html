@@ -2643,7 +2643,7 @@ window.addEventListener('wheel',function(e){
 </script>
 
 <style id="drag-zones-style">
-#dragZones{position:fixed;left:0;right:0;bottom:0;z-index:9999;display:none;grid-template-columns:repeat(4,1fr);gap:10px;padding:14px}
+#dragZones{position:fixed;left:0;right:0;bottom:0;z-index:9999;display:none;grid-template-columns:repeat(5,1fr);gap:10px;padding:14px}
 #dragZones.on{display:grid}
 #dragZones div{height:110px;border:1.5px dashed #ffffff55;border-radius:16px;background:#14141c99;backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:600;color:#fff;transition:background .15s,border-color .15s}
 #dragZones div.hot{background:#a78bfa55;border-color:#a78bfa}
@@ -2652,7 +2652,7 @@ window.addEventListener('wheel',function(e){
 <script id="drag-zones">
 (function(){
  const zones=document.createElement('div');zones.id='dragZones';
- zones.innerHTML='<div data-s="0">Continua</div><div data-s="1">In pausa</div><div data-s="3">Completati</div><div data-s="4">Top 50</div>';
+ zones.innerHTML='<div data-s="0">Continua</div><div data-s="1">In pausa</div><div data-s="3">Completati</div><div data-s="4">Top 50</div><div data-s="9">Cestino</div>';
  document.body.appendChild(zones);
  let drag=null;
  document.addEventListener('pointerdown',e=>{
@@ -2692,19 +2692,61 @@ window.addEventListener('wheel',function(e){
   setTimeout(()=>document.removeEventListener('click',block,true),350);
   if(!hot||typeof list==='undefined'||!list[id])return;
   const target=Number(hot.dataset.s),x={...list[id]};
-  if(target===4){
+  if(target===9){x.deleted=true;x.trashed=true;x.vote=0}
+  else if(target===4){x.deleted=false;x.trashed=false;
    const v=prompt('Voto per la Top 50 (da 1 a 10):',x.vote||'');
    if(v===null)return;
    const vote=Number(String(v).replace(',','.'));
    if(!(vote>=1&&vote<=10)){alert('Voto non valido: da 1 a 10.');return}
    x.vote=vote;
   }else{
-   x.s=target;
+   x.deleted=false;x.trashed=false;x.s=target;
    if(target!==3&&x.n>=x.m)x.n=Math.max(0,x.m-1);
   }
   if(x.n===x.m)x.s=3;if(x.s===3)x.n=x.m;if(typeof applyChange==='function')applyChange(x.id,x,typeof base!=='undefined'?base:location.hash.slice(1));
  });
  document.addEventListener('dragstart',e=>{if(e.target.closest('#grid article'))e.preventDefault()});
+})();
+</script>
+
+<script id="cestino">
+(function(){
+ const cats=['film','serie','anime'];
+ let trashView=false,trashCat=2;
+ function catFromHash(){const m=location.hash.match(/#\/(film|serie|anime)\//);return m?cats.indexOf(m[1]):2}
+ function addTab(){
+  const tabs=document.getElementById('tabs');if(!tabs)return;
+  let a=tabs.querySelector('[data-cestino]');
+  if(!a){a=document.createElement('a');a.textContent='Cestino';a.dataset.cestino='1';a.href='#';
+   a.addEventListener('click',e=>{e.preventDefault();trashCat=catFromHash();trashView=true;renderTrash()});
+   tabs.appendChild(a);}
+  a.classList.toggle('on',trashView);
+  if(trashView)tabs.querySelectorAll('a:not([data-cestino])').forEach(x=>x.classList.remove('on'));
+ }
+ function renderTrash(){
+  if(!trashView)return;
+  const hero=document.getElementById('hero'),grid=document.getElementById('grid'),gallery=document.getElementById('gallery');
+  if(hero)hero.hidden=true; if(gallery)gallery.hidden=true;
+  if(!grid)return; grid.hidden=false;
+  const rows=(typeof list!=='undefined'?list:[]).filter(x=>x.trashed&&x.c===trashCat);
+  grid.innerHTML='<div class="shelf carousel-shelf"><div class="carousel-track" data-trash-ok="1">'+
+   (rows.length?rows.map(x=>'<article data-entry="'+x.id+'"><button type="button"><img alt="" src="'+((typeof pics!=='undefined'&&pics[x.id])||'')+'"></button><div class="lista-caption"><b></b><span></span></div></article>').join('')
+   :'<p style="opacity:.6;padding:30px 2px">Cestino vuoto. Trascina una copertina sulla tendina Cestino per farla sparire da ovunque.</p>')+
+   '</div></div>';
+  grid.querySelectorAll('article').forEach(a=>{
+   const x=list[Number(a.dataset.entry)];
+   a.querySelector('b').textContent=x.t;a.querySelector('span').textContent=x.year||'';
+  });
+  addTab();
+ }
+ document.addEventListener('click',e=>{
+  if(e.target.closest('#tabs a:not([data-cestino]),#cats a'))trashView=false;
+ },true);
+ new MutationObserver(()=>addTab()).observe(document.getElementById('tabs'),{childList:true});
+ setInterval(()=>{addTab();const g=document.getElementById('grid');
+  if(trashView&&g&&!g.querySelector('[data-trash-ok]'))renderTrash();
+ },400);
+ setTimeout(addTab,300);
 })();
 </script>
 </html><style>
