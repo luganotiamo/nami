@@ -2710,7 +2710,12 @@ window.addEventListener('wheel',function(e){
    x.deleted=false;x.trashed=false;x.s=target;
    if(target!==3&&x.n>=x.m)x.n=Math.max(0,x.m-1);
   }
-  if(x.n===x.m)x.s=3;if(x.s===3)x.n=x.m;if(typeof applyChange==='function')applyChange(x.id,x,typeof base!=='undefined'?base:location.hash.slice(1));
+  if(x.n===x.m&&target!==9)x.s=3;if(x.s===3&&target!==9)x.n=x.m;
+  const attempt=(k)=>{const cur=list.find(y=>y&&y.id===x.id);
+   if(cur&&((target===9&&cur.trashed)||(target!==9&&!cur.trashed&&cur.s===x.s)))return;
+   if(typeof applyChange==='function')applyChange(x.id,x,typeof base!=='undefined'?base:location.hash.slice(1));
+   if(k<6)setTimeout(()=>attempt(k+1),700)};
+  attempt(0);
  });
  document.addEventListener('dragstart',e=>{if(e.target.closest('#grid article,#hero .stand'))e.preventDefault()});
  document.addEventListener('pointercancel',()=>{zones.classList.remove('on');if(drag&&drag.ghost)drag.ghost.remove();drag=null});
