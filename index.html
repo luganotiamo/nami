@@ -1770,7 +1770,7 @@ grid.addEventListener('pointerover',event=>{
 
 function formFor(id){
 let a=list[id]?.deleted?{...list[id],n:0,vote:0,s:0}:list[id]||{id:list.length,t:'',m:UNK,n:0,s:filter<4?filter:0,c:cat}
-modal.innerHTML='<form><div class=row><h2>'+(id<0?'Aggiungi · '+types[cat]:a.deleted?'Aggiungi': 'Modifica')+'</h2><button aria-label="Chiudi" type=button onclick="closeSheet()">✕</button></div><label>'+(a.year?a.year+' · '+esc(a.genre):'Titolo')+'<input required name=t maxlength=80 pattern=".*\\S.*" '+(pics[id]&&!/^data:/.test(list[id]?.img)?'readonly':'')+' value="'+esc(a.t)+'"></label><label class=seasons>Stagioni<input name=st type=number min=1 max=999 placeholder="Quante" value="'+(a.st||'')+'"></label><label>'+(a.c?'Episodi visti':'Minuti visti')+'<input name=n type=number min=0 value="'+String(fmt(a.s===3?a.m:a.n)).replace('?','')+'"></label><label>'+(a.c?'Totale episodi':'Durata in minuti')+'<input name=m type=number min=1 max=99999 placeholder="Non noto" value="'+(a.m===UNK?'':a.m)+'"></label><label>Stato<select name=s>'+labels.slice(0,4).map((l,i)=>l&&'<option value='+i+(a.s===i?' selected':'')+'>'+l+'</option>').join('')+'</select></label><label>Voto (1–10)<input name=vote type=number min=1 max=10 step=0.1 placeholder="Top 50" value="'+(a.vote||'')+'"></label><div class=row>'+(id>=0&&!a.deleted?'<button type=button onclick="removeTitle('+id+')">Rimuovi</button>':'')+'<button class=primary>Salva</button></div></form>'
+modal.innerHTML='<form><div class=row><h2>'+(id<0?'Aggiungi · '+types[cat]:a.deleted?'Aggiungi': 'Modifica')+'</h2><button aria-label="Chiudi" type=button onclick="closeSheet()">✕</button></div><label>'+(a.year?a.year+' · '+esc(a.genre):'Titolo')+'<input required name=t maxlength=80 pattern=".*\\S.*" '+(pics[id]&&!/^data:/.test(list[id]?.img)?'readonly':'')+' value="'+esc(a.t)+'"></label><label class=seasons>Stagioni<input name=st type=number min=1 max=999 placeholder="Quante" value="'+(a.st||'')+'"></label><label>'+(a.c?'Episodi visti':'Minuti visti')+'<input name=n type=number min=0 value="'+String(fmt(a.s===3?a.m:a.n)).replace('?','')+'"></label><label>'+(a.c?'Totale episodi':'Durata in minuti')+'<input name=m type=number min=1 max=99999 placeholder="Non noto" value="'+(a.m===UNK?'':a.m)+'"></label><label>Stato<select name=s>'+labels.slice(0,4).map((l,i)=>l&&'<option value='+i+(!a.trashed&&a.s===i?' selected':'')+'>'+l+'</option>').join('')+'<option value=9'+(a.trashed?' selected':'')+'>Cestino</option></select></label><label>Voto (1–10)<input name=vote type=number min=1 max=10 step=0.1 placeholder="Top 50" value="'+(a.vote||'')+'"></label><div class=row>'+(id>=0&&!a.deleted?'<button type=button onclick="removeTitle('+id+')">Rimuovi</button>':'')+'<button class=primary>Salva</button></div></form>'
 let f=modal.firstChild
 if(id<0&&searching)f.t.value=term.slice(0,80)
 f.setAttribute('aria-label',f.querySelector('h2').textContent)
@@ -1824,7 +1824,7 @@ f.onsubmit=e=>{
   return
  }
  const entry=match||a
- save({...entry,deleted:false,vote:+f.vote.value,t:match?match.t:title,n,m,s,st:entry.c?+f.st.value||undefined:undefined,...(picked&&{img:picked})})
+ s===9?save({...entry,deleted:true,trashed:true,vote:0,t:match?match.t:title,n,m,s:0,st:entry.c?+f.st.value||undefined:undefined,...(picked&&{img:picked})}):save({...entry,deleted:false,trashed:false,vote:+f.vote.value,t:match?match.t:title,n,m,s,st:entry.c?+f.st.value||undefined:undefined,...(picked&&{img:picked})})
 }
 if(id<0){
  f.querySelector('h2').textContent='Aggiungi'
