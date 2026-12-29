@@ -2781,7 +2781,17 @@ window.addEventListener('wheel',function(e){
   if(!Number.isFinite(id)||!entry)return;
   let links={};try{links=JSON.parse(localStorage.namiLink||'{}')}catch{}
   const u=links[entry.t.trim().toLowerCase()]||(entry.c===2?'https://animeunity.cv/archive?query='+encodeURIComponent(entry.t):'');
-  if(u){e.preventDefault();e.stopPropagation();window.open(u,'_blank','noopener')}
+  if(u){e.preventDefault();e.stopPropagation();
+   if(u.includes('/archive?')&&entry.c===2){
+    const w=window.open('about:blank','_blank');
+    fetch('https://animeunity.cv/api/search?q='+encodeURIComponent(entry.t)).then(r=>r.json()).then(j=>{
+     const d=(j.data||[])[0];
+     const direct=d?'https://animeunity.cv/anime/'+d.id+'-'+d.slug:u;
+     let l={};try{l=JSON.parse(localStorage.namiLink||'{}')}catch{}
+     l[entry.t.trim().toLowerCase()]=direct;localStorage.setItem('namiLink',JSON.stringify(l));
+     if(w)w.location=direct;
+    }).catch(()=>{if(w)w.location=u});
+   }else window.open(u,'_blank','noopener')}
  },true);
  // copertine mancanti: recuperale per titolo
  let cache={};try{cache=JSON.parse(localStorage.namiCovers||'{}')}catch{}
@@ -3654,12 +3664,8 @@ body:has(#tabs input[type=search]) #pager button{font-size:20px;padding:0 8px}
  async function fill(){
   if(running||typeof list==='undefined')return;running=true;
   let links={};try{links=JSON.parse(localStorage.namiLink||'{}')}catch{}
-  for(const x of list){
-   if(!x||x.c!==2||x.deleted)continue;
-   const k=x.t.trim().toLowerCase();
-   if(links[k]&&links[k].includes('/anime/'))continue;
-   await resolve(x,links);
-  }
+  const todo=list.filter(x=>x&&x.c===2&&!x.deleted&&!(links[x.t.trim().toLowerCase()]||'').includes('/anime/'));
+  for(let i=0;i<todo.length;i+=6)await Promise.all(todo.slice(i,i+6).map(x=>resolve(x,links)));
   running=false;
  }
  setTimeout(fill,800);setInterval(fill,15000);
@@ -6447,7 +6453,17 @@ window.addEventListener('wheel',function(e){
   if(!Number.isFinite(id)||!entry)return;
   let links={};try{links=JSON.parse(localStorage.namiLink||'{}')}catch{}
   const u=links[entry.t.trim().toLowerCase()]||(entry.c===2?'https://animeunity.cv/archive?query='+encodeURIComponent(entry.t):'');
-  if(u){e.preventDefault();e.stopPropagation();window.open(u,'_blank','noopener')}
+  if(u){e.preventDefault();e.stopPropagation();
+   if(u.includes('/archive?')&&entry.c===2){
+    const w=window.open('about:blank','_blank');
+    fetch('https://animeunity.cv/api/search?q='+encodeURIComponent(entry.t)).then(r=>r.json()).then(j=>{
+     const d=(j.data||[])[0];
+     const direct=d?'https://animeunity.cv/anime/'+d.id+'-'+d.slug:u;
+     let l={};try{l=JSON.parse(localStorage.namiLink||'{}')}catch{}
+     l[entry.t.trim().toLowerCase()]=direct;localStorage.setItem('namiLink',JSON.stringify(l));
+     if(w)w.location=direct;
+    }).catch(()=>{if(w)w.location=u});
+   }else window.open(u,'_blank','noopener')}
  },true);
  // copertine mancanti: recuperale per titolo
  let cache={};try{cache=JSON.parse(localStorage.namiCovers||'{}')}catch{}
