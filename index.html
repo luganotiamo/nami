@@ -4189,10 +4189,10 @@ body:has(#tabs input[type=search]) #pager button{font-size:20px;padding:0 8px}
   const links=readLinks();
   const todo=list.filter(x=>x&&x.c===2&&!x.deleted&&!attempted.has(x.t)&&(!webLink(links[x.t.trim().toLowerCase()])||links[x.t.trim().toLowerCase()].startsWith('https://animeunity.cv/archive?')));
   todo.forEach(x=>attempted.add(x.t));
-  for(let i=0;i<todo.length;i+=6)await Promise.all(todo.slice(i,i+6).map(x=>resolve(x,links)));
+  for(const x of todo){await resolve(x,links);await new Promise(r=>setTimeout(r,3000))}
   running=false;
  }
- setTimeout(fill,800);setInterval(fill,15000);
+ setTimeout(fill,2000);setInterval(fill,120000);
 })();
 init()
 </script><!-- Copia duplicata originale conservata, inattiva.
