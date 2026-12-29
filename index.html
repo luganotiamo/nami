@@ -2748,7 +2748,7 @@ window.addEventListener('wheel',function(e){
   const hero=document.getElementById('hero'),grid=document.getElementById('grid'),gallery=document.getElementById('gallery');
   if(hero)hero.hidden=true; if(gallery)gallery.hidden=true;
   if(!grid)return; grid.hidden=false;
-  const rows=(typeof list!=='undefined'?list:[]).filter(x=>x.trashed&&x.c===trashCat);
+  const rows=(typeof list!=='undefined'?list:[]).filter(x=>x&&x.c===trashCat&&(x.trashed||(window.__namiTrash&&window.__namiTrash.has(x))));
   grid.innerHTML='<div class="shelf carousel-shelf"><div class="carousel-track" data-trash-ok="1">'+
    (rows.length?rows.map(x=>'<article data-entry="'+x.id+'"><button type="button"><img alt="" src="'+((typeof pics!=='undefined'&&pics[x.id])||'')+'"></button><div class="lista-caption"><b></b><span></span></div></article>').join('')
    :'<p style="opacity:.6;padding:30px 2px;grid-column:1/-1;font-size:15px">Cestino vuoto. Trascina una copertina sulla tendina Cestino per farla sparire da ovunque.</p>')+
