@@ -2254,6 +2254,38 @@ function ruota(w,start,o){
 #disc{display:none;width:var(--w);flex:1;min-height:0;flex-direction:column;align-items:center}
 .disc-on #disc{display:flex}.disc-on #display,.disc-on #pager{display:none!important}
 .disc-on #tabs{order:1;justify-content:center}
+#discFilterToggle{display:inline-flex;flex:none;align-items:center;justify-content:center;gap:7px;padding:0 11px;height:34px;border-radius:9px;font-size:13px;color:var(--dim);border:1px solid #c7a9ff38;background:#c7a9ff0a}
+#discFilterToggle svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round}
+#discFilterToggle:is(:hover,.active){background:#c7a9ff1c;border-color:#c7a9ff80;color:#e1d3ff}
+#discFilterToggle.active::after{content:"";background:var(--violet);width:6px;height:6px;border-radius:50%}
+#discFilters{width:min(408px,94vw);max-height:94dvh;overflow:auto;overscroll-behavior:contain;border:1px solid #ffffff24;border-radius:15px;background:#171724ed;backdrop-filter:blur(18px);box-shadow:0 18px 55px #0008;padding:22px}
+#discFilters::backdrop{background:#08071099;backdrop-filter:blur(4px)}
+#discFilters form{display:flex;flex-direction:column;gap:18px}
+#discFilters .row{justify-content:space-between}
+#discFilters h2{font-size:21px;letter-spacing:-.04em}
+#discFilters .dismiss{width:32px;height:32px;padding:0;background:transparent;border:0;color:var(--dim);font-size:19px}
+#discFilters fieldset{min-width:0;border:0;margin:0;padding:0}
+#discFilters legend,#discFilters label{font-size:13px;color:#d6d3e4;padding:0}
+#discFilters .kinds{display:flex;margin-top:7px;padding:3px;border-radius:9px;background:#ffffff09;border:1px solid #ffffff16}
+#discFilters .kinds label{position:relative;flex:1;cursor:pointer}
+#discFilters .kinds input{position:absolute;inset:0;height:100%;margin:0;opacity:0;cursor:pointer}
+#discFilters .kinds span{display:block;text-align:center;padding:8px 0;border-radius:6px;font-weight:600;color:var(--dim)}
+#discFilters input:checked+span{color:#e6dbff;background:#c7a9ff20}
+#discFilters :is(select,button):focus-visible,#discFilters input:focus-visible+span,#discFilterToggle:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+#discFilters .pair{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px}
+#discFilters select{display:block;margin-top:7px;padding:9px 8px;height:40px;background:#11111c;border:1px solid #ffffff21;border-radius:8px;color:white;font-size:14px;text-overflow:ellipsis}
+#discFilters .actions{padding-top:3px;gap:16px}
+#discFilters .actions button{font-size:14px;border-radius:8px;min-height:40px}
+#discFilters .clear{border:0;background:none;color:var(--dim)}
+#disc .disc-empty{text-align:center;line-height:1.5}
+#disc .disc-empty button{margin-top:14px}
+@media(max-width:690px){
+ body.disc-on #tabs:has(#discFilterToggle){gap:clamp(4px,2vw,12px);justify-content:safe center;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+ #discFilterToggle{width:34px;padding:0;gap:2px}
+ #discFilterToggle span{display:none}
+ #discFilters{padding:16px}
+}
+@media(max-width:370px){body.disc-on #tabs:has(#discFilterToggle){gap:4px;font-size:10px}#discFilters .pair{grid-template-columns:1fr}}
 #newsPanel .news-tabs{order:1;justify-content:center}
 #newsLink{display:inline-flex}
 #caldlg .caltabs{order:1;align-self:center;justify-content:center}
@@ -2276,6 +2308,28 @@ function ruota(w,start,o){
 .ci b{position:absolute;inset:0;display:grid;place-items:center;font-size:22px;background:#0b0b12b8;opacity:0}
 .cinfo{text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px}#disc .cinfo h1{margin:6px 0 0}.cinfo .btns{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:8px}
 </style>
+<dialog id="discFilters" aria-labelledby="discFilterTitle">
+ <form>
+  <div class="row"><h2 id="discFilterTitle">Filtri di Scopri</h2><button type="button" class="dismiss" aria-label="Chiudi">✕</button></div>
+  <fieldset><legend>Categoria</legend>
+   <div class="kinds">
+    <label><input type="radio" name="category" value="-1" checked><span>Tutti</span></label>
+    <label><input type="radio" name="category" value="0"><span>Film</span></label>
+    <label><input type="radio" name="category" value="1"><span>Serie</span></label>
+    <label><input type="radio" name="category" value="2"><span>Anime</span></label>
+   </div>
+  </fieldset>
+  <div class="pair">
+   <label>Genere<select name="genre"></select></label>
+   <label>Anno di uscita<select name="year"></select></label>
+  </div>
+  <label>Ordina per<select name="sortBy">
+   <option value="">Ordine originale</option><option value="recent">Più recenti</option>
+   <option value="oldest">Meno recenti</option><option value="title">Titolo (A–Z)</option>
+  </select></label>
+  <div class="row actions"><button type="button" class="clear">Azzera</button><button class="primary" type="submit" aria-live="polite">Applica</button></div>
+ </form>
+</dialog>
 <script>
 (()=>{
 const box=document.createElement('section');box.id='disc';document.querySelector('#display').before(box)
@@ -2331,23 +2385,93 @@ function undo(){if(!last)return;st[last.to]=st[last.to].filter(y=>y.id!==last.x.
 const btn=(a,l,c='')=>'<button data-a="'+a+'" class="'+c+'">'+l+'</button>'
 let cur
 let pos=0,q=[],R,enter=false
+const panel=document.getElementById('discFilters'),form=panel.querySelector('form'),fields=form.elements
+const applyFilters=form.querySelector('.primary')
+const toggle=document.createElement('button')
+toggle.id='discFilterToggle';toggle.type='button'
+toggle.setAttribute('aria-haspopup','dialog');toggle.setAttribute('aria-controls',panel.id)
+toggle.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg><span>Filtri</span>'
+let genre='',year='',sortBy=''
+const genreNames=new Map(Object.entries(gmap).map(([it,en])=>[en,it]))
+for(const [en,it] of Object.entries({Drama:'Drammatico',Crime:'Crime',Horror:'Horror',Biography:'Biografico',History:'Storico',Family:'Famiglia',Documentary:'Documentario',Music:'Musica',War:'Guerra','Science Fiction':'Fantascienza'}))genreNames.set(en,it)
+const genresOf=x=>gs(x.genre).filter(g=>typeof g==='string'&&g).map(g=>genreNames.get(g)||g)
+const yearOf=x=>/^\d{4}$/.test(x.year??x.y)?String(x.year??x.y):''
+function eligible(c){
+ const excluded=new Set([...st.saved,...st.trash].map(x=>norm(x.t)))
+ const seen=new Set(st.seen.map(x=>x.id))
+ return list.filter(x=>(c<0||x.c===c)&&!x.deleted&&!x.trashed&&pics[x.id]&&!excluded.has(norm(x.t))&&!seen.has('l'+x.id))
+}
+function choose(c,g,y){
+ return eligible(c).filter(x=>(!g||genresOf(x).includes(g))&&(!y||yearOf(x)===y))
+}
+function deck(){
+ const selected=choose(kind,genre,year)
+ const di=c=>selected.filter(x=>x.c===c).map(x=>({id:'l'+x.id,k:c,t:x.t,img:pics[x.id],g:x.genre?[x.genre]:[],y:x.year||''}))
+ const result=[]
+ if(kind<0){
+  const m=K.map((_,c)=>di(c))
+  for(let n=0;m.some(a=>n<a.length);n++)for(const a of m)if(a[n])result.push(a[n])
+ }else result.push(...di(kind))
+ if(sortBy==='title')result.sort((a,b)=>a.t.localeCompare(b.t,'it',{numeric:true,sensitivity:'base'}))
+ else if(sortBy)result.sort((a,b)=>{
+  const ay=yearOf(a),by=yearOf(b)
+  return ay&&by?(sortBy==='recent'?by-ay:ay-by):Number(!!by)-Number(!!ay)
+ })
+ return result.slice(0,100)
+}
+function options(select,all,values,value){
+ select.replaceChildren(new Option(all,''),...values.map(v=>new Option(v,v)))
+ select.value=values.includes(value)?value:''
+}
+function updateFilters(g=fields.genre.value,y=fields.year.value){
+ const rows=eligible(Number(fields.category.value))
+ const genres=[...new Set(rows.flatMap(genresOf))].sort((a,b)=>a.localeCompare(b,'it'))
+ options(fields.genre,'Tutti i generi',genres,g)
+ const matching=rows.filter(x=>!fields.genre.value||genresOf(x).includes(fields.genre.value))
+ const years=[...new Set(matching.map(yearOf).filter(Boolean))].sort((a,b)=>b-a)
+ options(fields.year,'Tutti gli anni',years,y)
+ const n=Math.min(100,matching.filter(x=>!fields.year.value||yearOf(x)===fields.year.value).length)
+ applyFilters.disabled=!n
+ applyFilters.textContent=n?(n===1?'Mostra 1 titolo':'Mostra '+n+' titoli'):'Nessun titolo'
+}
+toggle.onclick=()=>{
+ fields.category.value=String(kind);fields.sortBy.value=sortBy
+ updateFilters(genre,year);panel.showModal()
+}
+form.onchange=e=>{if(e.target!==fields.sortBy)updateFilters()}
+form.querySelector('.dismiss').onclick=()=>panel.close()
+form.querySelector('.clear').onclick=()=>{form.reset();updateFilters('','')}
+panel.addEventListener('click',e=>{
+ const r=panel.getBoundingClientRect()
+ if(e.target===panel&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))panel.close()
+})
+form.onsubmit=e=>{
+ e.preventDefault()
+ if(applyFilters.disabled)return
+ kind=Number(fields.category.value);genre=fields.genre.value;year=fields.year.value;sortBy=fields.sortBy.value
+ panel.close();pos=0;enter=false;draw();toggle.focus({preventScroll:true})
+}
 function draw(failed){
  if(!on)return
  const tab=(a,l,sel)=>'<a href="#/consigliati/" data-a="'+a+'" class="'+(sel?'on':'')+'">'+l+'</a>'
  tabs.innerHTML=tab('k-1','Tutti',view==='mazzo'&&kind<0)+N.map((n,i)=>tab('k'+i,n,view==='mazzo'&&i===kind)).join('')+tab('saved','Salvati '+st.saved.filter(x=>/^(a|tt|l)\d/.test(x.id)).length,view==='saved')+tab('trash','Cestino '+st.trash.length,view==='trash')
+ if(view==='mazzo'){
+  const active=[kind<0?'':N[kind],genre,year,sortBy?fields.sortBy.querySelector('option[value="'+sortBy+'"]').textContent:''].filter(Boolean)
+  toggle.classList.toggle('active',Boolean(active.length))
+  toggle.title=['Filtri',...active].join(' · ');toggle.setAttribute('aria-label',toggle.title)
+  tabs.append(toggle)
+ }
  let h='';cur=null
  if(view!=='mazzo'){
   const L=st[view].map((x,i)=>({x,i})).filter(o=>view!=='saved'||/^(a|tt|l)\d/.test(o.x.id))
   lpos=Math.max(0,Math.min(lpos,L.length-1));sel=L
   h=L.length?'<div class="cw">'+L.map((o,n)=>'<div class="ci" data-i="'+n+'"><img alt="'+esc(o.x.t)+'" src="'+esc(o.x.img)+'" draggable="false" loading="lazy" decoding="async"><b></b></div>').join('')+'</div><div class="lbtns"></div>':'<p>Ancora niente qui.</p>'
  }else{
-  const di=c=>list.filter(x=>x.c===c&&!x.deleted&&pics[x.id]).map(x=>({id:'l'+x.id,k:c,t:x.t,img:pics[x.id],g:x.genre?[x.genre]:[],y:x.year||''})).filter(x=>!noto(x.t)&&!st.seen.some(y=>y.id===x.id))
-  if(kind<0){const m=K.map((_,c)=>di(c));q=[];for(let n=0;q.length<100&&m.some(a=>n<a.length);n++)for(const a of m)if(a[n])q.push(a[n]);q=q.slice(0,100)}
-  else q=di(kind).slice(0,100)
+  q=deck()
   pos=Math.max(0,Math.min(pos,q.length-1))
     if(q.length){
    h='<div class="cw">'+q.map((x,i)=>'<div class="ci" data-i="'+i+'"><em hidden class="yr">'+esc(x.y||'')+'</em><img alt="'+esc(x.t)+'" src="'+esc(x.img)+'" draggable="false" loading="lazy" decoding="async"><b></b></div>').join('')+'</div><div class="cinfo"></div>'
-  }else h='<p>Ancora niente qui.</p>'
+  }else h=genre||year||kind>=0?'<div class="disc-empty"><p>Nessun titolo con questi filtri.</p>'+btn('resetFilters','Azzera filtri')+'</div>':'<p>Ancora niente qui.</p>'
  }
  box.innerHTML=h
  const c=box.querySelector('.cw')
@@ -2382,6 +2506,7 @@ const click=e=>{
  const a=e.target.closest('[data-a]')?.dataset.a;if(!a||!on)return
  e.preventDefault();e.stopPropagation()
  if(a[0]==='k'){kind=+a.slice(1);view='mazzo';last=null;pos=0}
+ else if(a==='resetFilters'){genre=year=sortBy='';kind=-1;pos=0;enter=false}
  else if(a==='saved'||a==='trash'){
   view=a
   const n=()=>st[a].filter(x=>a!=='saved'||/^(a|tt|l)\d/.test(x.id)).length
@@ -2408,7 +2533,8 @@ const orig=navigate
 navigate=function(){
  if(!ready)return
  const was=on;on=/^\/consigliati(?:\/|$|\?)/.test(address())
- if(on&&!was){kind=-1;view='mazzo';pos=0;last=null}
+ if(on&&!was){kind=-1;view='mazzo';pos=0;last=null;genre=year=sortBy=''}
+ if(!on&&panel.open)panel.close()
  if(was&&!on)paintedBase=null
  document.body.classList.toggle('disc-on',on);link.classList.toggle('on',on)
  if(!on)return orig()
@@ -2421,6 +2547,7 @@ onpopstate=navigate
 const keys=onkeydown
 onkeydown=e=>{
  if(!on)return keys(e)
+ if(panel.open)return
  if((view==='mazzo'?q:sel).length&&/^Arrow(Left|Right)$/.test(e.key)){e.preventDefault();return go_(e.key==='ArrowLeft'?-1:1)}
  const to={ArrowUp:'saved',ArrowDown:'trash'}[e.key]
  if(to&&view==='mazzo'){e.preventDefault();fly(to)}
@@ -2680,6 +2807,13 @@ addEventListener('DOMContentLoaded',function(){
 <style id="lista-scroll">
 html,body{overflow-y:auto!important;height:auto!important}
 body{overscroll-behavior-y:auto}
+body:has(#tabs [data-cestino].on){min-height:100dvh;background-repeat:no-repeat}
+#hero .trash-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#grid [data-trash-ok] .trash-empty{grid-column:1/-1;text-align:center;max-width:410px;justify-self:center;line-height:1.5}
+#grid [data-trash-ok] .trash-empty h2{margin-bottom:10px;letter-spacing:-.04em}
+#grid [data-trash-ok] .trash-empty svg{width:42px;height:42px;stroke:var(--violet);margin-bottom:12px}
+#grid .carousel-track[data-trash-ok]{grid-template-columns:repeat(auto-fit,minmax(150px,20dvh))}
+@media(max-width:690px){#hero .trash-actions{gap:5px}}
 #display{height:auto!important;min-height:0!important}
 #grid .carousel-shelf{overflow:visible!important;height:auto!important;max-height:none!important}
 #grid .carousel-track{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(150px,20dvh));justify-content:space-between;gap:46px 16px!important;overflow:visible!important;height:auto!important;max-height:none!important;padding:6px 2px 40px}
@@ -2830,9 +2964,22 @@ window.addEventListener('wheel',function(e){
   if(hero)hero.hidden=true; if(gallery)gallery.hidden=true;
   if(!grid)return; grid.hidden=false;
   const rows=(typeof list!=='undefined'?list:[]).filter(x=>x&&x.c===trashCat&&(x.trashed||(window.__namiTrash&&window.__namiTrash.has(x))));
+  if(rows.length&&innerHeight>=500){
+   const x=rows.shift();
+   hero.hidden=false;
+   hero.dataset.entry=x.id;
+   const cover=pics[x.id]?'<img src="'+esc(pics[x.id])+'" alt="">':'<span class="blank">'+esc(Array.from(x.t)[0])+'</span>';
+   const meta=[x.year,x.genre].filter(Boolean).join(' · ')||types[trashCat];
+   hero.innerHTML=`<div class="details"><small>Cestino</small><h1 title="${esc(x.t)}">${esc(x.t)}</h1><p>${esc(meta)}</p></div>
+    <button class="stand" data-trash-ok="1" aria-label="Modifica ${esc(x.t)}" onclick="edit(${x.id})">${cover}</button>
+    <div class="track"><div class="trash-actions"><button class="primary">Ripristina</button><button onclick="edit(${x.id})">Modifica</button></div></div>`;
+   hero.querySelector('.primary').onclick=()=>applyChange(x.id,{...x,deleted:false,trashed:false,s:0},base);
+  }
+  display.style.setProperty('--gap',Math.min(34,innerHeight*.033)+'px');
+  if(!hero.hidden&&!rows.length){grid.replaceChildren();grid.hidden=true;return}
   grid.innerHTML='<div class="shelf carousel-shelf"><div class="carousel-track" data-trash-ok="1">'+
    (rows.length?rows.map(x=>'<article data-entry="'+x.id+'"><button type="button" aria-label="Modifica '+esc(x.t)+'" onclick="edit('+x.id+')">'+(pics[x.id]?'<img alt="" src="'+esc(pics[x.id])+'">':'<span class="blank">'+esc(Array.from(x.t)[0])+'</span>')+'</button><div class="lista-caption"><b></b><span></span></div></article>').join('')
-   :'<p style="opacity:.6;padding:30px 2px;grid-column:1/-1;font-size:15px">Cestino vuoto. Trascina una copertina sulla tendina Cestino per farla sparire da ovunque.</p>')+
+   :'<div class="trash-empty"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/></svg><h2>Cestino vuoto</h2><p>Trascina una copertina sulla tendina Cestino per farla sparire da ovunque.</p></div>')+
    '</div></div>';
   grid.querySelectorAll('article').forEach(a=>{
    const x=list[Number(a.dataset.entry)];
