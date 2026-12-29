@@ -719,7 +719,7 @@ function normalize(items){
   const vote=!deleted&&raw.vote>=1&&raw.vote<=10?Number(raw.vote):0
   const img=/^https:\/\/[^"'<>\s\\]+$/.test(raw.img)||/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(raw.img)?raw.img:undefined
   const st=Number.isInteger(raw.st)&&raw.st>0&&raw.st<1000?raw.st:undefined
-  return {id,t:t.trim(),c:types[c]?Number(c):2,n,m,s,vote,deleted,...(img&&{img}),...(st&&{st})}
+  return {id,t:t.trim(),c:types[c]?Number(c):2,n,m,s:raw.s===2&&vote?2:s,vote,deleted,...(raw.trashed&&{trashed:true}),...(raw.year&&{year:raw.year}),...(raw.genre&&{genre:raw.genre}),...(img&&{img}),...(st&&{st})}
  })
  // Append missing catalog entries without renumbering saved or custom titles.
  const byName=new Map(result.map(x=>[x.c+':'+titleKey(x.t),x]))
@@ -1712,7 +1712,7 @@ function render(){
   <button class="stand" aria-label="Modifica ${esc(a.t)}" onclick="edit(${a.id})">${cover}</button>
   <div class="track"><div class="row">${cat?'Episodio':'Minuto'} ${fmt(a.n)} / ${fmt(a.m)}<span>${a.m===UNK&&a.n<a.m?'':Math.round(a.n/a.m*100)+'%'}</span></div>${bar(a)}<div class="row">${action}<button onclick="edit(${a.id})">Modifica</button></div></div>`
  }
- const discoveries=filter===0&&carousel?list.filter(x=>x.c===cat&&x.deleted&&pics[x.id]).slice(0,18):[]
+ const discoveries=filter===0&&carousel?list.filter(x=>x.c===cat&&x.deleted&&!x.trashed&&pics[x.id]).slice(0,18):[]
  const shelfEntries=carousel?[...rows,...discoveries]:rows
  const start=paginate(shelfEntries.length,carousel)
  const current=carousel?shelfEntries:rows.slice(start,start+capacity)
