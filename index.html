@@ -2651,6 +2651,8 @@ window.addEventListener('wheel',function(e){
 #dragZones.on{display:grid}
 #dragZones div{height:110px;border:1.5px dashed #ffffff55;border-radius:16px;background:#14141c99;backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:600;color:#fff;transition:background .15s,border-color .15s}
 #dragZones div.hot{background:#a78bfa55;border-color:#a78bfa}
+#grid article,#hero .stand{touch-action:none;-webkit-user-drag:none}
+#grid article img,#hero .stand img{-webkit-user-drag:none;pointer-events:none}
 #dragGhost{position:fixed;z-index:10000;width:110px;aspect-ratio:2/3;object-fit:cover;border-radius:10px;pointer-events:none;opacity:.92;box-shadow:0 18px 50px #000a;transform:translate(-50%,-60%) rotate(-3deg)}
 </style>
 <script id="drag-zones">
@@ -2685,7 +2687,7 @@ window.addEventListener('wheel',function(e){
  document.addEventListener('pointerup',e=>{
   if(!drag)return;
   const wasActive=drag.active,id=drag.id;
-  const hot=zones.querySelector('div.hot');
+  const hot=[...zones.querySelectorAll('div')].find(z=>{const r=z.getBoundingClientRect();return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom});
   zones.classList.remove('on');
   zones.querySelectorAll('div').forEach(z=>z.classList.remove('hot'));
   if(drag.ghost)drag.ghost.remove();
@@ -2694,8 +2696,9 @@ window.addEventListener('wheel',function(e){
   const block=ev=>{ev.stopPropagation();ev.preventDefault();document.removeEventListener('click',block,true)};
   document.addEventListener('click',block,true);
   setTimeout(()=>document.removeEventListener('click',block,true),350);
-  if(!hot||typeof list==='undefined'||!list[id])return;
-  const target=Number(hot.dataset.s),x={...list[id]};
+  const entry=typeof list!=='undefined'?list.find(y=>y.id===id):null;
+  if(!hot||!entry)return;
+  const target=Number(hot.dataset.s),x={...entry};
   if(target===9){x.deleted=true;x.trashed=true;x.vote=0}
   else if(target===4){x.deleted=false;x.trashed=false;
    const v=prompt('Voto per la Top 50 (da 1 a 10):',x.vote||'');
@@ -2709,7 +2712,8 @@ window.addEventListener('wheel',function(e){
   }
   if(x.n===x.m)x.s=3;if(x.s===3)x.n=x.m;if(typeof applyChange==='function')applyChange(x.id,x,typeof base!=='undefined'?base:location.hash.slice(1));
  });
- document.addEventListener('dragstart',e=>{if(e.target.closest('#grid article'))e.preventDefault()});
+ document.addEventListener('dragstart',e=>{if(e.target.closest('#grid article,#hero .stand'))e.preventDefault()});
+ document.addEventListener('pointercancel',()=>{zones.classList.remove('on');if(drag&&drag.ghost)drag.ghost.remove();drag=null});
 })();
 </script>
 
@@ -2766,7 +2770,8 @@ window.addEventListener('wheel',function(e){
   const art=e.target.closest('#grid article[data-entry]');
   const stand=e.target.closest('#hero .stand');
   const id=art?Number(art.dataset.entry):(stand?Number(document.getElementById('hero').dataset.entry):NaN);
-  if(!Number.isFinite(id)||typeof list==='undefined'||!list[id])return;
+  const entry=typeof list!=='undefined'?list.find(y=>y.id===id):null;
+  if(!Number.isFinite(id)||!entry)return;
   let links={};try{links=JSON.parse(localStorage.namiLink||'{}')}catch{}
   const u=links[list[id].t.trim().toLowerCase()];
   if(u){e.preventDefault();e.stopPropagation();window.open(u,'_blank','noopener')}
