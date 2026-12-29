@@ -706,6 +706,17 @@ for(const c of [0,1,2]){
 }
 const catalogIndex=new Map(library.map(x=>[x.c+':'+titleKey(x.t),x]))
 const searchKeys=[]
+function webLink(value){
+ if(typeof value!=='string'||!/^https?:\/\//i.test(value))return ''
+ try{const url=new URL(value);return /^https?:$/.test(url.protocol)?url.href:''}catch{return ''}
+}
+function readLinks(){
+ try{
+  const links=JSON.parse(localStorage.getItem('namiLink')||'{}')
+  if(links&&typeof links==='object'&&!Array.isArray(links))return Object.assign(Object.create(null),links)
+ }catch{}
+ return Object.create(null)
+}
 function normalize(items){
  if(!Array.isArray(items))throw Error('Libreria non leggibile.')
  const result=items.map((raw,id)=>{
@@ -717,9 +728,9 @@ function normalize(items){
   const n=deleted?0:state===3?m:Math.max(0,Math.min(m,Math.trunc(raw.n)||0))
   const s=n===m?3:!deleted&&(state===1||state===2)?1:0
   const vote=!deleted&&raw.vote>=1&&raw.vote<=10?Number(raw.vote):0
-  const img=/^https:\/\/[^"'<>\s\\]+$/.test(raw.img)||/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(raw.img)?raw.img:undefined
+  const img=typeof raw.img==='string'&&(/^https:\/\/[^"'<>\s\\]+$/.test(raw.img)||/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(raw.img))?raw.img:undefined
   const st=Number.isInteger(raw.st)&&raw.st>0&&raw.st<1000?raw.st:undefined
-  return {id,t:t.trim(),c:types[c]?Number(c):2,n,m,s:raw.s===2&&vote?2:s,vote,deleted,...(raw.trashed&&{trashed:true}),...(raw.year&&{year:raw.year}),...(raw.genre&&{genre:raw.genre}),...(img&&{img}),...(st&&{st})}
+  return {id,t:t.trim(),c:[0,1,2].includes(Number(c))?Number(c):2,n,m,s:raw.s===2&&vote?2:s,vote,deleted,...(deleted&&raw.trashed&&{trashed:true}),...(raw.year&&{year:raw.year}),...(raw.genre&&{genre:raw.genre}),...(img&&{img}),...(st&&{st})}
  })
  // Append missing catalog entries without renumbering saved or custom titles.
  const byName=new Map(result.map(x=>[x.c+':'+titleKey(x.t),x]))
@@ -780,6 +791,7 @@ function seriesName(value){
 }
 function formatNewsDate(item){
  const date=item.date
+ if(!date||!Number.isFinite(Date.parse(date)))return ''
  if(date.length===4)return date
  if(date.length===7)return dateMonth.format(new Date(date+'-01T12:00:00Z'))
  const time=new Date(date.length===10?date+'T12:00:00Z':date)
@@ -799,7 +811,7 @@ function newsEnter(item){
 }
 function openNews(url){
  const tab=url.pathname.split('/').filter(Boolean)[1]||''
- newsView=Object.hasOwn(newsRoutes,tab)||tab==='titolo'||tab===personalNewsTab?tab:''
+ newsView=Object.hasOwn(newsRoutes,tab)||tab==='scopri'||tab==='titolo'||tab===personalNewsTab?tab:''
  newsQuery=(url.searchParams.get('q')||'').slice(0,100)
  newsFilter=['release','episode'].includes(url.searchParams.get('tipo'))?url.searchParams.get('tipo'):''
  newsPage=Math.max(1,Number.parseInt(url.searchParams.get('pagina'),10)||1)
@@ -834,7 +846,7 @@ function leaveNews(){
 async function loadNews(){
  if(newsLoading)return newsLoading
  newsError=''
- newsLoading=(async()=>{
+ newsLoading=Promise.resolve().then(async()=>{
   try{
    const local=document.querySelector('#portableNews')
    const data=portable?{sources:JSON.parse(local.textContent)}:await api('news')
@@ -856,7 +868,7 @@ async function loadNews(){
    newsLoading=null
    if(!newsPanel.hidden)renderNews()
   }
- })()
+ })
  return newsLoading
 }
 async function loadFollows(){
@@ -864,7 +876,7 @@ async function loadFollows(){
  newsFollowsLoading=true
  try{
   newsFollowError=''
-  const data=user?(await api('news-follows')).follows:JSON.parse(localStorage.getItem('namiNewsFollows')||'[]')
+  const data=user?(await api('news-follows')).follows:JSON.parse(localStorage.getItem(libraryKey('namiNewsFollows'))||'[]')
   newsFollows=Array.isArray(data)?data.filter(x=>x&&Object.hasOwn(newsLabels,x.kind)&&typeof x.term==='string'&&typeof x.label==='string'):[]
  }catch{
   newsFollowError='Seguiti non disponibili.'
@@ -888,7 +900,7 @@ async function followNews(kind,label,active){
     if(next.length>=200)throw Error('Hai raggiunto 200 seguiti.')
     next.push({kind,term,label})
    }
-   localStorage.setItem('namiNewsFollows',JSON.stringify(next))
+   storeLibrary('namiNewsFollows',JSON.stringify(next))
    newsFollows=next
   }
   if(active)newsFollowDraft={kind,label:''}
@@ -1123,7 +1135,7 @@ function renderNewsDetail(item,tracked){
  return '<div class="news-detail">'+newsImage(item)+'<div class="news-detail-text"><small>'+esc(newsDateLabel(item))+'</small><h1 title="'+esc(item.title)+'">'+esc(item.title)+'</h1>'+
   '<p>'+esc(reason[0]||(trackedNames.some(n=>tracked.has(n))?'Dalla libreria':sourceName(item)))+'</p>'+
   '<div class="news-detail-actions">'+button('anime',item.title,followed?'✓ Seguito':'＋ Segui anime',followed)+
-  '<a href="'+esc(item.url)+'" target="_blank" rel="noopener noreferrer">Fonte ↗</a></div>'+
+  '<a href="'+esc(webLink(item.url))+'" target="_blank" rel="noopener noreferrer">Fonte ↗</a></div>'+
   (creditButtons?'<div class="news-credits"><small>Segui regia o produzione</small><div>'+creditButtons+'</div></div>':item.kind==='release'?'<p class="news-missing">Crediti in attesa di annuncio.</p>':'')+'</div></div>'
 }
 function updateNewsSuggestions(){
@@ -1185,7 +1197,7 @@ newsPanel.addEventListener('change',event=>{
  }
 })
 window.addEventListener('storage',event=>{
- if(event.key==='namiNewsFollows'&&!user&&!newsPanel.hidden)loadFollows()
+ if(event.key===libraryKey('namiNewsFollows')&&!user)loadFollows()
 })
 
 newsPanel.addEventListener('error',event=>{
@@ -1201,7 +1213,7 @@ newsPanel.addEventListener('error',event=>{
 // la News ha un altro elemento con id=hero: fisso il riferimento alla copertina giusta
 const hero=document.querySelector('#display > #hero')
 const groups=['film','serie','anime']
-const sections=['continua','in-pausa','abbandonati','completati','top-50','cerca','aggiungi','titolo','profilo']
+const sections=['continua','in-pausa','abbandonati','completati','top-50','cerca','aggiungi','titolo','profilo','cestino']
 let page=1,capacity=6,pages=1,searching=false,term='',scope=-1,route,base
 const portable=document.documentElement.hasAttribute('data-portable')
 const address=()=>portable?location.hash.slice(1):location.pathname+location.search
@@ -1226,6 +1238,7 @@ function navigate(){
  const paint=()=>{
 
   modal.close()
+  modal.removeAttribute('data-list-menu')
   window.namiCal?.hide()
   toast.innerHTML=''
   toast.setAttribute('role','status')
@@ -1234,12 +1247,13 @@ function navigate(){
   try{url=new URL(route||'/', 'https://nami.local')}catch{url=new URL('https://nami.local/')}
   if(url.pathname==='/top-50'){url.pathname='/top-50/';route=url.pathname+url.search;write(route,true)}
   if (/^\/news(?:\/|$)/.test(url.pathname)) {
-   openNews(url)
+   searching=false;openNews(url)
    paintedBase=null
    return
   }
   leaveNews()
-  if(url.pathname==='/calendario/'){paintedBase=null;gallery.hidden=true;window.namiCal?.show();return}
+  if(url.pathname==='/calendario'){route='/calendario/'+url.search;write(route,true);url.pathname='/calendario/'}
+  if(url.pathname==='/calendario/'){searching=false;paintedBase=null;gallery.hidden=true;window.namiCal?.show();return}
   if(url.pathname==='/'){
    cat=savedCategory()
    if(!groups[cat])cat=2
@@ -1259,7 +1273,7 @@ function navigate(){
    route=path(cat,4)+url.search
    write(route,true)
   }
-  const sheet=screen>=6
+  const sheet=screen>=6&&screen<=8
   if(!sheet&&screen!==5)try{localStorage.namiCategory=cat}catch{}
   const rawId=url.searchParams.get('id')||''
   const id=screen===7&&/^[0-9]+$/.test(rawId)?Number(rawId):-1
@@ -1273,14 +1287,14 @@ function navigate(){
   const view=new URL(base||'/','https://nami.local')
   const mode=view.pathname==='/top-50/'?4:sections.indexOf(view.pathname.split('/').filter(Boolean)[1])
   searching=mode===5
-  filter=mode===2?1:mode>=0&&mode<5?mode:0
+  filter=mode===9?9:mode===2?1:mode>=0&&mode<5?mode:0
   term=searching?view.searchParams.get('q')||'':''
   scope=searching?groups.indexOf(view.searchParams.get('tipo')):-1
   page=Math.max(1,Math.floor(Number(view.searchParams.get('pagina'))||1))
   const size=innerWidth+'x'+innerHeight
   const redraw=base!==paintedBase||list!==paintedList||size!==paintedSize
   if(redraw){
-   if(base==='/')renderHome();else render()
+   if(base==='/')renderHome();else if(!searching)render()
    paintedBase=base;paintedList=list;paintedSize=size
   }
   if(searching&&redraw){
@@ -1294,6 +1308,8 @@ function navigate(){
     paintedBase=base
    })
    const input=tabs.firstChild
+   render()
+   paintedBase=base
    input.value=term
    if(!sheet&&innerWidth>850)input.focus({preventScroll:true})
    input.oninput=()=>{
@@ -1307,7 +1323,7 @@ function navigate(){
 
   }
   if(screen===8){document.title='Profilo · Nami';profile();return}
-  document.title=(sheet?(id<0?'Aggiungi':item.t):searching?'Cerca':labels[filter])+(searching&&!sheet?'':' · '+types[cat])+' — Nami'
+  document.title=(sheet?(id<0?'Aggiungi':item.t):searching?'Cerca':filter===9?'Cestino':labels[filter])+(searching&&!sheet?'':' · '+types[cat])+' — Nami'
   if(filter===4&&!sheet&&!searching)document.title='Top 50 · Nami'
   if(sheet)formFor(id)
  }
@@ -1319,17 +1335,18 @@ function navigate(){
 }
 function edit(id){
  if(pending.has(id)){const from=address();flushing.then(()=>{if(address()===from&&!modal.open)edit(id)});return}
- const url=path(list[id]?.c??cat,id<0?6:7)+(id<0?'':'?id='+id)
+ const url=path(list[id]?.c??(searching&&scope>=0?scope:cat),id<0?6:7)+(id<0?'':'?id='+id)
  go(url,false,{from:address()||'/'})
 }
 function closeSheet(){
  if(busy)return
+ if(modal.hasAttribute('data-list-menu')){modal.close();return}
  if(history.state?.from)history.back()
  else go(base,true)
 }
 function findTitle(){
- if(!newsPanel.hidden){go('/news/seguiti/');return}
- if(searching&&!modal.open){tabs.querySelector('input')?.select();return}
+ if(!newsPanel.hidden){go('/news/scopri/');return}
+ if(searching&&!modal.open&&tabs.querySelector('input[type=search]')){tabs.querySelector('input')?.select();return}
  scope=-1
  go(path(cat,5),false,{from:address()||'/'})
 }
@@ -1354,7 +1371,7 @@ function paginate(total,carousel=false){
  pager.lastChild.disabled=page===pages
  count.textContent=page+' / '+pages
  const canonical=path(cat,searching?5:filter,page,term)
- if(route===base&&canonical!==route){write(canonical,true);route=canonical}
+ if(route===base&&canonical!==route){write(canonical,true,history.state);route=canonical}
  base=canonical
  const shelfRows=carousel?Number(total>0):Math.ceil(Math.min(capacity,total-(page-1)*capacity)/cols)
  const accent=hero.hidden?0:1
@@ -1376,8 +1393,10 @@ function slide(d){
  if(page+d>=1&&page+d<=pages)go(path(cat,searching?5:filter,page+d,term),searching,searching?history.state:{})
 }
 onpopstate=navigate
+if(portable)addEventListener('hashchange',()=>{if(address()!==route)navigate()})
 onkeydown=e=>{
  if(!ready||busy||modal.open||e.isComposing)return
+ if(document.body.classList.contains('wall-open'))return
  if((e.ctrlKey||e.metaKey)&&e.key==='k'){e.preventDefault();findTitle()}
  if(!newsPanel.hidden){
   if(e.key==='Escape'&&newsView==='titolo')go(newsReturn())
@@ -1396,14 +1415,14 @@ onkeydown=e=>{
 let resizeTimer
 onresize=()=>{
  clearTimeout(resizeTimer)
- resizeTimer=setTimeout(()=>{if(ready&&!busy&&!modal.open){if(!newsPanel.hidden){renderNews();return}if(base==='/'){renderHome();return}render();paintedBase=base;paintedSize=innerWidth+"x"+innerHeight}},100)
+ resizeTimer=setTimeout(()=>{if(ready&&!busy&&!modal.open){if(!newsPanel.hidden){renderNews();return}if(window.namiCal?.visible||document.body.matches('.disc-on,.wall-open'))return;if(base==='/'){renderHome();return}render();paintedBase=base;paintedSize=innerWidth+"x"+innerHeight}},100)
 }
 function link(url,label,active){
- return '<a href="'+(portable?'#':'')+url+'" '+(active?'class="on" aria-current="page"':'')+'>'+label+'</a>'
+ return '<a href="'+(portable?'#':'')+esc(url)+'" '+(active?'class="on" aria-current="page"':'')+'>'+label+'</a>'
 }
 document.addEventListener('click',event=>{
  const a=event.composedPath().find(el=>el.tagName==='A')
- if(!a||a.origin!==location.origin||a.target||event.ctrlKey||event.shiftKey||event.altKey||event.metaKey||event.button)return
+ if(event.defaultPrevented||!a||!a.hasAttribute("href")||a.origin!==location.origin||a.target||event.ctrlKey||event.shiftKey||event.altKey||event.metaKey||event.button)return
  event.preventDefault()
  go(a.getAttribute('href').replace(/^#/,''))
 })
@@ -1423,7 +1442,7 @@ function showRanking(){
  const toggle=view.pathname+(mine?'':'?personale=1')
  pages=page=1
  pager.hidden=true
- const items=list.filter(x=>group<0||x.c===group)
+ const items=list.filter(x=>!x.trashed&&(group<0||x.c===group))
  const matches=order.map(code=>items.find(x=>pics[x.id]===coverMap[code])).filter(Boolean)
  const ranked=mine?items.filter(x=>!x.deleted&&x.vote).sort((a,b)=>b.vote-a.vote):[...matches,...items.filter(x=>pics[x.id]&&!matches.includes(x))]
  const own=group<0?savedCategory():group
@@ -1450,7 +1469,7 @@ function showRanking(){
    if(!x){if(index===0){card.className='vacant';shelf.append(card)}continue}
    const label=n+' · '+x.t+(mine?' · ★ '+x.vote:'')
    const cell=cellIndex.get(pics[x.id])
-   card.innerHTML='<button aria-label="'+esc(label)+'">'+(group>=0?'<img class="poster" alt="" src="'+esc(pics[x.id])+'" style="background:none;object-fit:cover;display:block">':cell!==undefined?'<div class="poster" style="background-position:'+((cell%8)*100/7)+'% '+(Math.floor(cell/8)*100/7)+'%"></div>':'<span>'+esc(x.t)+'</span>')+'<b>'+n+'</b></button>'
+   card.innerHTML='<button aria-label="'+esc(label)+'">'+(group>=0&&pics[x.id]?'<img class="poster" alt="" src="'+esc(pics[x.id])+'" style="background:none;object-fit:cover;display:block">':cell!==undefined?'<div class="poster" style="background-position:'+((cell%8)*100/7)+'% '+(Math.floor(cell/8)*100/7)+'%"></div>':'<span>'+esc(x.t)+'</span>')+'<b>'+n+'</b></button>'
    card.firstChild.onclick=()=>edit(x.id)
    card.querySelector('img')?.addEventListener('error',e=>{const t=document.createElement('span');t.textContent=x.t;e.target.replaceWith(t)})
    card.title=label
@@ -1498,6 +1517,7 @@ function moveCarousel(track,direction){
 
 function mountCarousel(track,shelfKey,start){
  if(track.closest('#grid')){
+  if(getComputedStyle(track).display==='grid')return
   fitCarousel(track)
   new ResizeObserver(()=>fitCarousel(track)).observe(track)
  }
@@ -1591,7 +1611,7 @@ function renderHome(){
  const from=window.homeStart%(pool.length||1),wheel=[...pool.slice(from),...pool.slice(0,from)].slice(0,14)
  grid.innerHTML='<section class="home"><h1>Dov’eri rimasto?</h1>'+
   '<p class="home-sub">Film, serie e anime in un’unica libreria. Scopri e segui le uscite.</p>'+
-  '<div class="wheel" aria-label="Copertine della libreria">'+wheel.map((x,i)=>'<button class="wheel-item" data-i="'+i+'" aria-label="'+esc(x.t)+'"><img alt="" src="'+pics[x.id]+'" draggable="false"></button>').join('')+'</div>'+
+  '<div class="wheel" aria-label="Copertine della libreria">'+wheel.map((x,i)=>'<button class="wheel-item" data-i="'+i+'" aria-label="'+esc(x.t)+'"><img alt="" src="'+esc(pics[x.id])+'" draggable="false"></button>').join('')+'</div>'+
   '<div class="wheel-caption"><b></b><span></span><div class="wheel-bar"><i></i></div></div>'+
   '<a class="home-cta" href="'+(portable?'#':'')+path(savedCategory(),0)+'">Inizia gratis</a>'+
   '<small class="home-note">Nessuna carta richiesta.</small></section>'
@@ -1601,6 +1621,7 @@ function renderHome(){
  const capS=section.querySelector('.wheel-caption span')
  const capBar=section.querySelector('.wheel-bar i')
  const N=wheel.length
+ if(!N){section.querySelector('.wheel-caption').hidden=true;return}
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
  let drawn=null,drawnW=0,pos=0,vel=0,target=null,lastAct=performance.now(),shown=-1,drag=null
  const wrap=d=>((d%N)+N*1.5)%N-N/2
@@ -1627,7 +1648,7 @@ function renderHome(){
  }
  let prev=performance.now()
  function frame(now){
-  if(!section.isConnected)return
+  if(!section.isConnected){document.removeEventListener('keydown',keys);return}
   const dt=Math.min(50,now-prev);prev=now
   if(target!==null){
    pos+=(target-pos)*(1-Math.exp(-dt*.012))
@@ -1646,6 +1667,7 @@ function renderHome(){
  requestAnimationFrame(frame)
  const act=()=>{lastAct=performance.now();target=null}
  section.addEventListener('wheel',e=>{
+  if(e.ctrlKey||e.metaKey)return
   e.preventDefault();act()
   const d=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY
   pos+=d*.0022;vel=Math.max(-.006,Math.min(.006,d*.00004))
@@ -1653,12 +1675,13 @@ function renderHome(){
  section.addEventListener('pointerdown',e=>{
   if(e.target.closest('.home-cta'))return
   drag={x:e.clientX,pos,moved:false,t:performance.now()};act()
-  section.setPointerCapture(e.pointerId)
+  if(!e.target.closest('.wheel-item'))section.setPointerCapture(e.pointerId)
  })
  section.addEventListener('pointermove',e=>{
   if(!drag)return
   const dx=e.clientX-drag.x
   if(Math.abs(dx)>4)drag.moved=true
+  if(drag.moved&&!section.hasPointerCapture(e.pointerId))section.setPointerCapture(e.pointerId)
   pos=drag.pos-dx/Math.min(230,Math.max(105,innerWidth*.19))
   vel=-dx*.000002
   lastAct=performance.now()
@@ -1688,6 +1711,11 @@ function render(){
  const activeCategory=ranked?(rankedGroup<0?savedCategory():rankedGroup):cat
  cats.innerHTML=types.map((t,i)=>link(path(i,0),t,!searching&&activeCategory===i)).join('')
  if(!searching)tabs.innerHTML=labels.map((l,i)=>l&&link(i===4&&ranked?base:path(cat,i),l,i===filter)).join('')
+ if(!searching){
+  tabs.insertAdjacentHTML('beforeend',link(path(cat,9),'Cestino',filter===9))
+  tabs.lastElementChild.dataset.cestino='1'
+  if(filter===9){window.namiTrash(cat);return}
+ }
  if(ranked){
   hero.hidden=true
   grid.hidden=true
@@ -1696,7 +1724,7 @@ function render(){
   return
  }
  galleryRoot.querySelector('.stage')?.remove()
- let rows=list.filter(x=>(searching?scope<0||x.c===scope:x.c===cat)&&(!x.deleted||(searching&&pics[x.id])))
+ let rows=list.filter(x=>!x.trashed&&(searching?scope<0||x.c===scope:x.c===cat)&&(!x.deleted||(searching&&pics[x.id])))
  if(searching){const key=titleKey(term);rows=rows.filter(x=>searchKeys[x.id].includes(key))}
 
  else rows=rows.filter(x=>x.s===filter)
@@ -1707,8 +1735,8 @@ function render(){
   rows.shift()
   hero.dataset.entry=a.id
   const action=a.s===3?'':a.s===0?(cat?'<button class=primary onclick="plus('+a.id+')">＋ Ep. '+(a.n+1)+'</button>':''):'<button class=primary onclick="save({...list['+a.id+'],s:0})">Riprendi</button>'
-  const cover=pics[a.id]?'<img src="'+pics[a.id]+'" alt="">':'<span class=blank>'+esc(a.t[0])+'</span>'
-  hero.innerHTML=`<div class="details"><small>${esc(labels[filter])}</small><h1 title="${esc(a.t)}">${esc(a.t)}</h1><p>${a.year?a.year+' · '+esc(a.genre):types[cat]}${a.vote?' · ★ '+a.vote:''}</p></div>
+  const cover=pics[a.id]?'<img src="'+esc(pics[a.id])+'" alt="">':'<span class=blank>'+esc(a.t[0])+'</span>'
+  hero.innerHTML=`<div class="details"><small>${esc(labels[filter])}</small><h1 title="${esc(a.t)}">${esc(a.t)}</h1><p>${a.year?esc(a.year)+(a.genre?' · '+esc(a.genre):''):types[cat]}${a.vote?' · ★ '+a.vote:''}</p></div>
   <button class="stand" aria-label="Modifica ${esc(a.t)}" onclick="edit(${a.id})">${cover}</button>
   <div class="track"><div class="row">${cat?'Episodio':'Minuto'} ${fmt(a.n)} / ${fmt(a.m)}<span>${a.m===UNK&&a.n<a.m?'':Math.round(a.n/a.m*100)+'%'}</span></div>${bar(a)}<div class="row">${action}<button onclick="edit(${a.id})">Modifica</button></div></div>`
  }
@@ -1718,15 +1746,15 @@ function render(){
  const current=carousel?shelfEntries:rows.slice(start,start+capacity)
  const cols=searching?searchCols():innerWidth<=850?3:6
  const key=current.map(x=>x.id).join(',')
- if(searching&&current.length&&grid.dataset.key===key&&gridCache===list&&grid.dataset.cols===String(cols))return
+ if(searching&&!grid.hidden&&grid.querySelector("article[data-entry]")&&current.length&&grid.dataset.key===key&&gridCache===list&&grid.dataset.cols===String(cols))return
  gridCache=list
  grid.dataset.key=searching?key:''
  grid.dataset.cols=cols
  const cards=current.map((x,i)=>{
-  const cover=pics[x.id]?'<img alt="" src="'+pics[x.id]+'" '+(carousel&&i>=cols?'loading="lazy" decoding="async"':'')+'>':'<div class=blank>'+esc(Array.from(x.t)[0])+'</div>'
+  const cover=pics[x.id]?'<img alt="" src="'+esc(pics[x.id])+'" '+(carousel&&i>=cols?'loading="lazy" decoding="async"':'')+'>':'<div class=blank>'+esc(Array.from(x.t)[0])+'</div>'
   
-  const info=x.deleted?x.year+' · '+(x.c?fmt(x.m)+' ep.':fmt(x.m)+' min'):(x.c?'Ep. ':'Min. ')+fmt(x.n)+' / '+fmt(x.m)
-  const quick=filter===1?'':x.deleted?'<button class=plus onclick="save({...list['+x.id+'],s:0,deleted:false,n:0,vote:0})">＋</button>':x.n<x.m?(x.c?'<button class=plus onclick="plus('+x.id+')">+1</button>':''):' ✓'
+  const info=x.deleted?(x.year?esc(x.year)+' · ':'')+(x.c?fmt(x.m)+' ep.':fmt(x.m)+' min'):(x.c?'Ep. ':'Min. ')+fmt(x.n)+' / '+fmt(x.m)
+  const quick=filter===1?'':x.deleted?'<button class=plus onclick="save({...list['+x.id+'],s:0,deleted:false,trashed:false,n:0,vote:0})">＋</button>':x.n<x.m?(x.c?'<button class=plus onclick="plus('+x.id+')">+1</button>':''):' ✓'
   const opening=carousel?'':i%cols===0?'<div class="shelf">':''
   const closing=!carousel&&((i+1)%cols===0||i===current.length-1)?'</div>':''
   const label=esc(x.t+(x.deleted?' · Da scoprire':' · '+info))
@@ -1741,7 +1769,7 @@ function render(){
  if(!a)grid.innerHTML='<div class=empty><h2>'+(searching?'Nessun risultato':filter===4?'La tua Top 50':'Ancora nessun titolo')+'</h2><p>'+(filter===4&&!searching?'Dai un voto ai titoli per creare la tua classifica.':'Puoi scegliere dal catalogo o aggiungere un titolo a mano.')+'</p><button onclick="findTitle()">Catalogo</button> <button class=primary onclick="edit(-1)">＋ Aggiungi</button></div>'
 for(const btn of grid.querySelectorAll('.plus')){
  const title=btn.closest('article').querySelector('b').textContent
- btn.setAttribute('aria-label',(btn.textContent==='＋'?'Aggiungi ':cat?'Segna un episodio visto di ':'Segna come visto ')+title)
+ btn.setAttribute('aria-label',(btn.textContent==='＋'?'Aggiungi ':list[Number(btn.closest('article').dataset.entry)].c?'Segna un episodio visto di ':'Segna come visto ')+title)
 }
  for(const [id,item] of pending)paintProgress(item)
 }
@@ -1770,7 +1798,7 @@ grid.addEventListener('pointerover',event=>{
 
 function formFor(id){
 let a=list[id]?.deleted?{...list[id],n:0,vote:0,s:0}:list[id]||{id:list.length,t:'',m:UNK,n:0,s:filter<4?filter:0,c:cat}
-modal.innerHTML='<form><div class=row><h2>'+(id<0?'Aggiungi · '+types[cat]:a.deleted?'Aggiungi': 'Modifica')+'</h2><button aria-label="Chiudi" type=button onclick="closeSheet()">✕</button></div><label>'+(a.year?a.year+' · '+esc(a.genre):'Titolo')+'<input required name=t maxlength=80 pattern=".*\\S.*" '+(pics[id]&&!/^data:/.test(list[id]?.img)?'readonly':'')+' value="'+esc(a.t)+'"></label><label class=seasons>Stagioni<input name=st type=number min=1 max=999 placeholder="Quante" value="'+(a.st||'')+'"></label><label>'+(a.c?'Episodi visti':'Minuti visti')+'<input name=n type=number min=0 value="'+String(fmt(a.s===3?a.m:a.n)).replace('?','')+'"></label><label>'+(a.c?'Totale episodi':'Durata in minuti')+'<input name=m type=number min=1 max=99999 placeholder="Non noto" value="'+(a.m===UNK?'':a.m)+'"></label><label>Stato<select name=s>'+labels.slice(0,4).map((l,i)=>l&&'<option value='+i+(!a.trashed&&a.s===i?' selected':'')+'>'+l+'</option>').join('')+'<option value=9'+(a.trashed?' selected':'')+'>Cestino</option></select></label><label>Voto (1–10)<input name=vote type=number min=1 max=10 step=0.1 placeholder="Top 50" value="'+(a.vote||'')+'"></label><div class=row>'+(id>=0&&!a.deleted?'<button type=button onclick="removeTitle('+id+')">Rimuovi</button>':'')+'<button class=primary>Salva</button></div></form>'
+modal.innerHTML='<form><div class=row><h2>'+(id<0?'Aggiungi · '+types[cat]:a.deleted?'Aggiungi': 'Modifica')+'</h2><button aria-label="Chiudi" type=button onclick="closeSheet()">✕</button></div><label>'+(a.year?esc(a.year)+(a.genre?' · '+esc(a.genre):''):'Titolo')+'<input required name=t maxlength=80 pattern=".*\\S.*" '+(pics[id]&&!/^data:/.test(list[id]?.img)?'readonly':'')+' value="'+esc(a.t)+'"></label><label class=seasons>Stagioni<input name=st type=number min=1 max=999 placeholder="Quante" value="'+(a.st||'')+'"></label><label>'+(a.c?'Episodi visti':'Minuti visti')+'<input name=n type=number min=0 value="'+String(fmt(a.s===3?a.m:a.n)).replace('?','')+'"></label><label>'+(a.c?'Totale episodi':'Durata in minuti')+'<input name=m type=number min=1 max=99999 placeholder="Non noto" value="'+(a.m===UNK?'':a.m)+'"></label><label>Stato<select name=s>'+labels.slice(0,4).map((l,i)=>l&&'<option value='+i+(!a.trashed&&a.s===i?' selected':'')+'>'+l+'</option>').join('')+'<option value=9'+(a.trashed?' selected':'')+'>Cestino</option></select></label><label>Voto (1–10)<input name=vote type=number min=1 max=10 step=0.1 placeholder="Top 50" value="'+(a.vote||'')+'"></label><div class=row>'+(id>=0&&!a.deleted?'<button type=button onclick="removeTitle('+id+')">Rimuovi</button>':'')+'<button class=primary>Salva</button></div></form>'
 let f=modal.firstChild
 if(id<0&&searching)f.t.value=term.slice(0,80)
 f.setAttribute('aria-label',f.querySelector('h2').textContent)
@@ -1823,7 +1851,7 @@ f.onsubmit=e=>{
   f.t.reportValidity()
   return
  }
- const entry=match||a
+ const entry=match||(id<0?{...a,id:list.length}:a)
  s===9?save({...entry,deleted:true,trashed:true,vote:0,t:match?match.t:title,n,m,s:0,st:entry.c?+f.st.value||undefined:undefined,...(picked&&{img:picked})}):save({...entry,deleted:false,trashed:false,vote:+f.vote.value,t:match?match.t:title,n,m,s,st:entry.c?+f.st.value||undefined:undefined,...(picked&&{img:picked})})
 }
 if(id<0){
@@ -1832,6 +1860,8 @@ if(id<0){
  f.querySelectorAll('.pills button').forEach((b,c,all)=>b.onclick=()=>{
   cat=a.c=c
   f.classList.toggle('film',!c)
+  f.querySelector('#sugg')?.replaceChildren()
+  if(f.t.value.trim().length>=3)f.t.dispatchEvent(new Event('input',{bubbles:true}))
   write(path(c,6),true,history.state)
   route=address()
   all.forEach((x,i)=>x.setAttribute('aria-pressed',i===c))
@@ -1845,6 +1875,12 @@ modal.showModal()
 f.tabIndex=-1;f.style.outline='none';(id<0&&matchMedia('(pointer:fine)').matches?f.t:f).focus()
 }
 
+let googleUid='',firstGuest=false
+const libraryKey=key=>googleUid?key+':'+googleUid:key
+function storeLibrary(key,value){
+ localStorage.setItem(libraryKey(key),value)
+ if(googleUid)window.namiSync?.()
+}
 let recoveryMessage='',user=null,rev=0,guestSnapshot=null,busy=false,ready=false
 async function api(op,body){
  const controller=new AbortController()
@@ -1867,7 +1903,7 @@ function loadGuest(raw){
  return normalize(raw===null?library:JSON.parse(raw))
 }
 function readGuest(){
- const raw=localStorage.getItem('nami')
+ const raw=localStorage.getItem(libraryKey('nami'))
  try{list=loadGuest(raw)}
  catch{
   localStorage.setItem('nami-backup-'+Date.now(),raw)
@@ -1875,7 +1911,7 @@ function readGuest(){
   recoveryMessage='Dati locali illeggibili. Copia di recupero salvata.'
  }
  guestSnapshot=JSON.stringify(list)
- if(guestSnapshot!==raw)localStorage.setItem('nami',guestSnapshot)
+ if(guestSnapshot!==raw)localStorage.setItem(libraryKey('nami'),guestSnapshot)
 }
 function notice(message){
  clearTimeout(timer)
@@ -1922,6 +1958,7 @@ function profile(){
 async function init(){
  freeze(true)
  try{
+  if(portable){brandLogo.setAttribute('href','#/');newsLink.setAttribute('href','#/news/')}
   const r=portable?{name:null}:await api('me')
   if(!Object.hasOwn(r,'name'))throw Error('Risposta non valida.')
   if(r.name){
@@ -1929,7 +1966,7 @@ async function init(){
    list=normalize(r.items??[])
    account.title=user
    account.textContent=user[0].toUpperCase()
-  }else readGuest()
+  }else{firstGuest=localStorage.getItem('nami')===null;readGuest()}
   if(portable)account.hidden=true
   restoreCovers()
   ready=true
@@ -1945,7 +1982,7 @@ async function init(){
 }
 window.addEventListener('storage',e=>{
  if(e.key==='namiSession'){location.reload();return}
- if(e.key==='nami'&&!user&&!modal.open&&ready&&!busy&&!pending.size){
+ if(e.key===libraryKey('nami')&&!user&&!modal.open&&ready&&!busy&&!pending.size){
   try{readGuest();restoreCovers();window.namiMerge?.();previous=null;navigate()}catch{syncError.hidden=false}
  }
 })
@@ -1953,13 +1990,13 @@ window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 window.addEventListener('beforeunload',e=>{if(pending.size||(busy&&ready&&!modal.querySelector('#auth,#logout'))){e.preventDefault();e.returnValue=true}})
 
 function bar(a){return '<i style="--w:'+100*a.n/a.m+'%"></i>'}
-const same=(a,b)=>a===b||!!(a&&b&&['id','t','c','s','n','m','vote','deleted','img','st'].every(k=>a[k]===b[k]))
+const same=(a,b)=>a===b||!!(a&&b&&['id','t','c','s','n','m','vote','deleted','trashed','img','st'].every(k=>a[k]===b[k]))
 // Merge one edit onto a newer library only if that title did not change.
 async function commit(id,change){
  let latest=list,version=rev
  for(let attempt=0;attempt<3;attempt++){
   if(!user){
-   const raw=localStorage.getItem('nami')
+   const raw=localStorage.getItem(libraryKey('nami'))
    if(raw!==guestSnapshot)latest=loadGuest(raw)
   }
   const theirs=latest[id],mine=list[id],untouched=mine?.deleted&&(!theirs||theirs.deleted&&matchesTitle(theirs,mine.c,mine.t))
@@ -1976,8 +2013,9 @@ async function commit(id,change){
   else next[id]={...next[id],deleted:true,n:0,s:0,vote:0}
   if(!user){
    const encoded=JSON.stringify(next)
-   localStorage.setItem('nami',encoded)
+   storeLibrary('nami',encoded)
    guestSnapshot=encoded
+   firstGuest=false
    return next
   }
   try{
@@ -1999,11 +2037,13 @@ async function applyChange(id,x,target,undoing=false){
  if(flushing){notice("Attendi la conferma dei progressi.");return}
  if(busy||!ready)return
  const prior={id,item:list[id],url:base},origin=address()
+ const commitLink=modal.open?modal.querySelector('form')?.commitLink:null
  freeze(true)
  try{
   const writeChange=()=>commit(id,x)
   list=!user&&navigator.locks?await navigator.locks.request('nami-library',writeChange):await writeChange()
   restoreCovers()
+  commitLink?.()
  }
  catch(err){
   freeze(false)
@@ -2029,7 +2069,7 @@ async function applyChange(id,x,target,undoing=false){
 function save(x){
  if(x.n===x.m)x.s=3
  if(x.s===3)x.n=x.m
- const sameView=filter===4||searching||x.deleted||filter===x.s
+ const sameView=filter===4||(filter===9&&x.deleted)||searching||x.deleted||filter===x.s
  return applyChange(x.id,x,base==='/'||sameView?base:path(x.c,x.s))
 }
 function undo(){
@@ -2055,8 +2095,8 @@ function paintProgress(x){
   if(btn&&list[x.id].s===0)btn.textContent=x.n===x.m?'✓ Completato':'＋ Ep. '+(x.n+1)
  }else{
   const value=el.querySelector('footer span')
-  value.title=value.textContent=text
-  if(el.closest('.carousel-track')){
+  if(value)value.title=value.textContent=text
+  if(el.closest('.carousel-track')&&el.querySelector(':scope > button b')){
    const cover=el.querySelector(':scope > button')
    const label=cover.querySelector('b').textContent+' · '+text
    cover.title=label
@@ -2092,7 +2132,7 @@ async function drain(){
    if(pending.get(id)===x)pending.delete(id)
    previous=prior
    if(merged||x.s!==prior.item.s){
-    if(!modal.open&&newsPanel.hidden){render();paintedList=list}
+    if(!modal.open&&newsPanel.hidden){navigate()}
    }else{
     paintProgress(pending.get(id)||x)
     if(paintedList===old)paintedList=list
@@ -2105,13 +2145,13 @@ async function drain(){
    pending.delete(id)
    reported=true
    gridCache=null
-   if(!modal.open&&newsPanel.hidden){render();paintedList=list}
+   if(!modal.open&&newsPanel.hidden){paintedList=null;navigate()}
    else paintedList=null
-   notice('Modifica non confermata. '+err.message)
+   notice('Modifica non confermata. '+(err.name==='QuotaExceededError'?'Spazio locale esaurito.':err.message))
   }
  }
 }
-init()
+
 </script><script>
 // ruota condivisa: stessa fisica della home (posizione continua, inerzia, aggancio morbido)
 window.namiGesto=(()=>{let g={},t=-1e9;return e=>{if(e.timeStamp-t>260)g={axis:'',acc:0,done:false};t=e.timeStamp;return g}})()
@@ -2186,6 +2226,7 @@ function ruota(w,start,o){
  }
  let back=0
  w.onwheel=e=>{
+  if(e.ctrlKey||e.metaKey)return
   e.preventDefault()
   const g=window.namiGesto(e)
   const mouse=!e.deltaX&&e.wheelDeltaY&&e.wheelDeltaY%120===0
@@ -2214,7 +2255,7 @@ function ruota(w,start,o){
 .disc-on #disc{display:flex}.disc-on #display,.disc-on #pager{display:none!important}
 .disc-on #tabs{order:1;justify-content:center}
 #newsPanel .news-tabs{order:1;justify-content:center}
-#newsLink{display:none!important}
+#newsLink{display:inline-flex}
 #caldlg .caltabs{order:1;align-self:center;justify-content:center}
 .dhero{width:100%;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:clamp(24px,5vw,86px);margin-top:24px;padding-bottom:10px}
 .dhero .stand{height:min(34vh,320px);aspect-ratio:2/3;touch-action:none;user-select:none;cursor:grab}
@@ -2241,6 +2282,7 @@ const box=document.createElement('section');box.id='disc';document.querySelector
 const KEY='namiConsigli',K=['film','serie','anime'],N=['Film','Serie','Anime']
 let st={saved:[],trash:[],seen:[]},kind=-1,view='mazzo',last=null,on=false
 try{st={...st,...JSON.parse(localStorage[KEY]||'{}')}}catch{}
+for(const k of ['saved','seen','trash'])if(!Array.isArray(st[k]))st[k]=[]
 const save=()=>{try{localStorage[KEY]=JSON.stringify(st)}catch{}}
 const pool={},skip={},loading={}
 const norm=t=>String(t).toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')
@@ -2332,7 +2374,7 @@ function fly(to){
 }
 async function start(x){
  const c=x.k??2,found=list.find(y=>matchesTitle(y,c,x.t))
- const entry=found&&!found.deleted?{...found,s:found.s===3?3:0}:{...(found||{id:list.length,c,t:x.t.slice(0,80),m:99999,img:x.img}),n:0,s:0,vote:0,deleted:false}
+ const entry=found&&!found.deleted?{...found,s:found.s===3?3:0}:{...(found||{id:list.length,c,t:x.t.slice(0,80),m:99999,img:webLink(x.img)||undefined}),n:0,s:0,vote:0,deleted:false,trashed:false}
  await applyChange(entry.id,entry,path(c,entry.s))
  if(list[entry.id]&&!list[entry.id].deleted){window.namiLista.remove(x.id);go(path(c,entry.s))}
 }
@@ -2344,7 +2386,7 @@ const click=e=>{
   view=a
   const n=()=>st[a].filter(x=>a!=='saved'||/^(a|tt|l)\d/.test(x.id)).length
   // Una volta sola: un quinto salvato, così la fila è pari ai due lati
-  if(a==='saved'&&n()===4&&!localStorage.namiSalvato5){
+  if(a==='saved'&&n()===4&&firstGuest&&!localStorage.namiSalvato5){
    const x=list.find(x=>x.c===2&&!x.deleted&&pics[x.id]&&!noto(x.t))
    if(x){st.saved.push({id:'l'+x.id,k:x.c,t:x.t,img:pics[x.id],g:x.genre?[x.genre]:[],y:x.year||''});save();try{localStorage.namiSalvato5='1'}catch{}}
   }
@@ -2365,11 +2407,12 @@ newsLink.before(link)
 const orig=navigate
 navigate=function(){
  if(!ready)return
- const was=on;on=address().startsWith('/consigliati')
+ const was=on;on=/^\/consigliati(?:\/|$|\?)/.test(address())
  if(on&&!was){kind=-1;view='mazzo';pos=0;last=null}
  if(was&&!on)paintedBase=null
  document.body.classList.toggle('disc-on',on);link.classList.toggle('on',on)
  if(!on)return orig()
+ searching=false
  modal.close();leaveNews();window.namiCal?.hide();gallery.hidden=true;paintedBase=null;route=address()
  cats.innerHTML=types.map((t,i)=>'<a href="#'+path(i,0)+'" onclick="event.preventDefault();event.stopPropagation();go(\''+path(i,0)+'\')">'+t+'</a>').join('')
  document.title='Scopri — Nami';draw()
@@ -2393,6 +2436,9 @@ onkeydown=e=>{
 (()=>{
 const KEY='namiNews';let st={skip:[],more:[]},items=[],pos=0,last=null
 try{st={...st,...JSON.parse(localStorage[KEY]||'{}')}}catch{}
+if(!Array.isArray(st.skip))st.skip=[]
+if(!Array.isArray(st.more))st.more=[]
+
 const save=()=>{try{localStorage[KEY]=JSON.stringify(st)}catch{}}
 const key=x=>seriesName(x.title),tags=x=>[...x.studio,...x.director]
 const liked=x=>st.more.some(m=>m.key===key(x))
@@ -2407,9 +2453,9 @@ const why=x=>liked(x)?'★ Ne vedrai di più così':st.more.some(m=>tags(x).some
 function draw(){
  const r=root();if(!r)return
  const schede='<div class="nk">'+['Film','Serie','Anime'].map((t,i)=>'<button data-n="k'+i+'"'+(i===nk?' class="on"':'')+'>'+t+'</button>').join('')+'</div>'
- if(!n()){r.innerHTML=schede+'<p>'+(attesa?'Caricamento delle notizie…':'Notizie non raggiungibili. Se usi Brave, prova a disattivare lo scudo per questa pagina.')+'</p>'+(attesa?'':'<div class="nk"><button data-n="retry">Riprova</button></div>')+(st.skip.length?'<div class="cinfo"><button data-n="reset">Ripristina saltate</button></div>':'');return}
+ if(!n()){r.innerHTML=schede+'<p>'+(attesa?'Caricamento delle notizie…':'Notizie non raggiungibili. Se usi Brave, prova a disattivare lo scudo per questa pagina.')+'</p>'+(attesa?'':'<div class="nk"><button data-n="retry">Riprova</button></div>')+(st.skip.length?'<div class="nk"><button data-n="reset">Ripristina saltate</button></div>':'');return}
  pos=((pos%n())+n())%n()
- r.innerHTML=schede+'<div class="cw">'+items.map((y,i)=>'<div class="ci" data-i="'+i+'"'+(y.news?' data-news="'+esc(y.date.split('-').reverse().join('/')+' · '+y.studio[0])+'"':'')+'>'+newsImage(y)+'<em hidden class="yr">'+esc(String(y.date||'').slice(0,4))+'</em><em class="ct">'+esc(y.title)+'</em><b></b></div>').join('')+'</div><div class="cinfo"></div>'
+ r.innerHTML=schede+'<div class="cw">'+items.map((y,i)=>'<div class="ci" data-i="'+i+'"'+(y.news?' data-news="'+esc(String(y.date||'').split('-').reverse().join('/')+' · '+y.studio[0])+'"':'')+'>'+newsImage(y)+'<em hidden class="yr">'+esc(String(y.date||'').slice(0,4))+'</em><em class="ct">'+esc(y.title)+'</em><b></b></div>').join('')+'</div><div class="cinfo"></div>'
  R=ruota(r.querySelector('.cw'),pos,{enter,up:'★ Segui',down:'🗑 Mai più',index:k=>{pos=k;info()},vertical:u=>act(u?'more':'skip'),tap:k=>items[k].ext?location.assign(items[k].url):go(newsHref('titolo')+(newsHref('titolo').includes('?')?'&':'?')+'id='+encodeURIComponent(items[k].id)+'&da='+encodeURIComponent('/news/'))});enter=false
 }
 function info(){const x=items[pos];root().querySelector('.cinfo').innerHTML='<h1>'+esc(x.title)+'</h1><p>'+esc(formatNewsDate(x)+(x.studio[0]?' · '+x.studio[0]:''))+'</p><p>'+why(x)+'</p><div class="btns"><button data-n="skip">↓ Salta</button><button data-n="more">↑ Di più così</button><button data-news-item="'+esc(x.id)+'">Vedi scheda</button>'+(last?'<button data-n="undo">Annulla</button>':'')+'</div>'}
@@ -2418,14 +2464,14 @@ const Q=['(film OR cinema) sourcelang:italian','("serie tv" OR Netflix) sourcela
 const pausa=ms=>new Promise(r=>setTimeout(r,ms))
 async function scarica(){
  let c={};try{c=JSON.parse(localStorage.namiNotizie||'{}')}catch{}
- notizie=c.items||[]
- if(Date.now()-(c.time||0)<21600000)return attesa=false
+ notizie=Array.isArray(c?.items)?c.items.filter(x=>x&&typeof x.title==='string'&&Array.isArray(x.studio)&&Array.isArray(x.director)&&webLink(x.url)):[]
+ if(notizie.length&&Date.now()-(c.time||0)<21600000)return attesa=false
  const leggi=async u=>{const r=await fetch(u,{signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error(r.status);return r.text()}
  const giorno=v=>{const d=new Date(v);return isNaN(d)?'':d.toISOString().slice(0,10)}
  const nuove=[[],[],[]]
  function aggiungi(k,a){
   const m=new Map(nuove[k].map(x=>[x.title,x]))
-  for(const x of a)if(x.title&&/^https?:/.test(x.url)&&!m.get(x.title)?.image)m.set(x.title,{id:x.url,news:true,k,title:x.title,date:x.date,image:x.image||'',url:x.url,ext:true,studio:[x.fonte],director:[],aliases:[]})
+  for(const x of a)if(typeof x.title==='string'&&x.title&&webLink(x.url)&&!m.get(x.title)?.image)m.set(x.title,{id:x.url,news:true,k,title:x.title,date:x.date,image:x.image||'',url:x.url,ext:true,studio:[x.fonte],director:[],aliases:[]})
   if(!m.size)return
   nuove[k]=[...m.values()].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,50)
   notizie=[...notizie.filter(x=>x.k!==k),...nuove[k]];load_()
@@ -2543,9 +2589,9 @@ onpopstate=navigate
 logo()
 })()
 </script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <style>
 #googleLogin{width:34px!important;height:34px!important;flex:0 0 34px;box-sizing:border-box;padding:0;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;background:#ffffff1f;border:1px solid #ffffff40;color:#fff;cursor:pointer}
 #googleLogin:hover{background:#ffffff2e}
@@ -2553,7 +2599,9 @@ logo()
 #googleLogin svg{width:18px;height:18px}
 </style>
 <script>
-(function(){
+addEventListener('DOMContentLoaded',function(){
+ if(!ready)return;
+ if(!window.firebase?.auth||!window.firebase?.firestore){notice('Accesso Google non disponibile.');return}
  firebase.initializeApp({apiKey:"AIzaSyAm8Dyx6TO9KjhI3lyVkj-_KKGE2Z7kmRg",authDomain:"nami-65a4a.firebaseapp.com",projectId:"nami-65a4a",storageBucket:"nami-65a4a.firebasestorage.app",messagingSenderId:"654529891359",appId:"1:654529891359:web:e55f5731e157e56bc5592a"});
  const auth=firebase.auth(),db=firebase.firestore();
  const btn=document.createElement('button');btn.id='googleLogin';btn.type='button';
@@ -2561,47 +2609,77 @@ logo()
  if(actions)actions.insertBefore(btn,document.getElementById('account'));
  let user=null,timer=null;
  function paint(){
-  if(user){btn.innerHTML=user.photoURL?'<img alt="" src="'+user.photoURL+'">':'<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.3-2.3 4.3-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>';btn.title='Connesso come '+(user.email||'')+' — clicca per uscire'}
+  if(user){btn.innerHTML=user.photoURL?'<img alt="" src="'+esc(user.photoURL)+'">':'<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.3-2.3 4.3-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>';btn.title='Connesso come '+(user.email||'')+' — clicca per uscire'}
   else{btn.innerHTML='<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.3-2.3 4.3-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>';btn.title='Accedi con Google'}
  }
  paint();
  btn.onclick=async()=>{
   try{
-   if(user){if(confirm('Uscire da Nami?'))await auth.signOut()}
+   if(user){if(confirm('Uscire da Nami?')){if(googleUid&&localStorage.getItem(libraryKey('namiPending')))upload().catch(report);await auth.signOut()}}
    else await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
   }catch(e){if(e&&e.code!=='auth/popup-closed-by-user')alert('Accesso non riuscito: '+(e.message||e))}
  };
- function upload(){
-  if(!user)return;
-  db.collection('users').doc(user.uid).set({
-   library:localStorage.getItem('nami')||'',
-   follows:localStorage.getItem('namiNewsFollows')||'[]',
-   email:user.email||'',updatedAt:firebase.firestore.FieldValue.serverTimestamp()
-  },{merge:true}).catch(()=>{});
+ let session=0;
+ const report=()=>notice('Sincronizzazione Google non riuscita. Controlla la connessione e ricarica.');
+ async function upload(){
+  clearTimeout(timer);
+  if(!user||googleUid!==user.uid)return;
+  const uid=user.uid,marker=libraryKey('namiPending'),pending=localStorage.getItem(marker);
+  const library=localStorage.getItem(libraryKey('nami')),follows=localStorage.getItem(libraryKey('namiNewsFollows'))||'[]';
+  if(!library)return;
+  await db.collection('users').doc(uid).set({
+   library,follows,email:user.email||'',updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+  },{merge:true});
+  if(pending&&pending===localStorage.getItem(marker))localStorage.removeItem(marker);
  }
- const origSet=localStorage.setItem.bind(localStorage);
- localStorage.setItem=function(k,v){origSet(k,v);if(user&&(k==='nami'||k==='namiNewsFollows')){clearTimeout(timer);timer=setTimeout(upload,1200)}};
+ window.namiSync=()=>{
+  try{localStorage.setItem(libraryKey('namiPending'),Date.now()+'-'+Math.random())}catch{report()}
+  clearTimeout(timer);timer=setTimeout(()=>upload().catch(report),1200);
+ };
+ function refresh(){
+  readGuest();restoreCovers();window.namiMerge?.();previous=null;newsFollows=null;
+  paintedList=gridCache=null;
+  if(!newsPanel.hidden||window.namiCal?.visible)loadFollows();
+  navigate();
+ }
  auth.onAuthStateChanged(async u=>{
-  user=u;paint();
-  if(!u)return;
+  const current=++session;
+  clearTimeout(timer);user=u;paint();
   try{
-   const snap=await db.collection('users').doc(u.uid).get();
+   if(googleUid&&googleUid!==u?.uid){googleUid='';firstGuest=false;refresh()}
+   if(!u)return;
+   firstGuest=false;
+   if(modal.open)await new Promise(resolve=>modal.addEventListener('close',resolve,{once:true}));
+   if(current!==session)return;
+   const uid=u.uid,initial=guestSnapshot;
+   const snap=await db.collection('users').doc(uid).get();
+   if(session!==current)return;
+   if(busy||pending.size||modal.open||initial!==guestSnapshot){
+    notice('Lista modificata durante l’accesso. Ricarica per sincronizzare.');return;
+   }
    const data=snap.exists?snap.data():null;
-   if(data&&data.library&&data.library!==localStorage.getItem('nami')){
-    if(sessionStorage.getItem('namiGoogleSync')!==u.uid){
-     sessionStorage.setItem('namiGoogleSync',u.uid);
-     origSet('nami',data.library);
-     if(data.follows)origSet('namiNewsFollows',data.follows);
-     location.reload();return;
-    }
-   }else upload();
-  }catch(e){}
- });
-})();
+   const library='nami:'+uid,follows='namiNewsFollows:'+uid;
+   const retry=localStorage.getItem('namiPending:'+uid)&&localStorage.getItem(library);
+   if(!retry){
+    const raw=data?.library||localStorage.getItem(library)||localStorage.getItem('nami');
+    const followed=data?.follows??localStorage.getItem(follows)??localStorage.getItem('namiNewsFollows')??'[]';
+    const clean=normalize(JSON.parse(raw));
+    if(!Array.isArray(JSON.parse(followed)))throw Error();
+    if(snap.exists&&data?.library==null&&data?.follows==null)throw Error();
+    localStorage.setItem(library,JSON.stringify(clean));
+    localStorage.setItem(follows,followed);
+   }
+   firstGuest=false;googleUid=uid;refresh();
+   if(retry||!snap.exists)window.namiSync();
+  }catch(e){if(session===current)report()}
+ },report);
+},{once:true});
+
 </script>
 
 <style id="lista-scroll">
 html,body{overflow-y:auto!important;height:auto!important}
+body{overscroll-behavior-y:auto}
 #display{height:auto!important;min-height:0!important}
 #grid .carousel-shelf{overflow:visible!important;height:auto!important;max-height:none!important}
 #grid .carousel-track{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(150px,20dvh));justify-content:space-between;gap:46px 16px!important;overflow:visible!important;height:auto!important;max-height:none!important;padding:6px 2px 40px}
@@ -2618,6 +2696,19 @@ html,body{overflow-y:auto!important;height:auto!important}
 #hero{margin-bottom:6px}
 
 body:has(#gallery:not([hidden])),body:has(#caldlg:not([hidden])),body:has(.home:not([hidden])){overflow:hidden!important;height:100dvh!important}
+body:is(.wall-open,.news-open,.disc-on){height:100dvh!important;overflow:hidden!important}
+body.wall-open #disc{display:none!important}
+#modal{overflow-y:auto;overscroll-behavior:contain}
+#grid .carousel-track article .blank{height:auto;aspect-ratio:2/3}
+@media(max-width:690px){
+ #hero .stand{height:min(36dvh,46vw)!important}
+ #hero .details,#hero .track{max-width:100%}
+}
+@media(min-width:691px) and (max-width:1000px){
+ header{grid-template-columns:auto 1fr auto;column-gap:10px}
+ #mainNav{justify-content:center}
+}
+
 body:has(#gallery:not([hidden])) #display,body:has(#caldlg:not([hidden])) #display{height:calc(100dvh - 212px)!important}
 
 </style>
@@ -2635,13 +2726,14 @@ body:has(#gallery:not([hidden])) #display,body:has(#caldlg:not([hidden])) #displ
    a.appendChild(d);
   });
  }
- new MutationObserver(captions).observe(document.body,{childList:true,subtree:true});
+ new MutationObserver(captions).observe(grid,{childList:true,subtree:true});
  captions();
 })();
 </script>
 
 <script id="lista-wheel">
 window.addEventListener('wheel',function(e){
+ if(e.ctrlKey||e.metaKey||!e.target.closest?.('#grid .carousel-track'))return;
  if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){e.preventDefault();e.stopPropagation();window.scrollBy(0,e.deltaY*(e.deltaMode===1?33:1));}
 },{capture:true,passive:false});
 </script>
@@ -2651,7 +2743,8 @@ window.addEventListener('wheel',function(e){
 #dragZones.on{display:grid}
 #dragZones div{height:110px;border:1.5px dashed #ffffff55;border-radius:16px;background:#14141c99;backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:600;color:#fff;transition:background .15s,border-color .15s}
 #dragZones div.hot{background:#a78bfa55;border-color:#a78bfa}
-#grid article,#hero .stand{touch-action:none;-webkit-user-drag:none}
+#grid article,#hero .stand{touch-action:pan-y pinch-zoom;-webkit-user-drag:none}
+#grid .carousel-track{touch-action:pan-y pinch-zoom}
 #grid article img,#hero .stand img{-webkit-user-drag:none;pointer-events:none}
 #dragGhost{position:fixed;z-index:10000;width:110px;aspect-ratio:2/3;object-fit:cover;border-radius:10px;pointer-events:none;opacity:.92;box-shadow:0 18px 50px #000a;transform:translate(-50%,-60%) rotate(-3deg)}
 </style>
@@ -2661,16 +2754,24 @@ window.addEventListener('wheel',function(e){
  zones.innerHTML='<div data-s="0">Continua</div><div data-s="1">In pausa</div><div data-s="3">Completati</div><div data-s="4">Top 50</div><div data-s="9">Cestino</div>';
  document.body.appendChild(zones);
  let drag=null;
+ let hold
+ document.addEventListener('touchmove',e=>{
+  if(drag?.held&&e.touches.length===1&&e.cancelable)e.preventDefault()
+ },{passive:false})
+ document.addEventListener('contextmenu',e=>{if(drag&&e.target.closest('#grid article,#hero .stand'))e.preventDefault()})
  document.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary||e.target.closest('.plus'))return;
   const art=e.target.closest('#grid article[data-entry]');
   const heroEl=e.target.closest('#hero .stand');
   const id=art?Number(art.dataset.entry):(heroEl&&document.getElementById('hero')?Number(document.getElementById('hero').dataset.entry):NaN);
   if(!Number.isFinite(id)||e.button!==0)return;
   const img=(art||heroEl).querySelector('img');
-  drag={id,x:e.clientX,y:e.clientY,img:img?img.src:'',active:false,ghost:null};
+  drag={id,pointer:e.pointerId,x:e.clientX,y:e.clientY,img:img?img.src:'',active:false,ghost:null};
+  clearTimeout(hold);
+  if(e.pointerType==='touch')hold=setTimeout(()=>{if(drag&&drag.pointer===e.pointerId)drag.held=true},350);
  });
  document.addEventListener('pointermove',e=>{
-  if(!drag)return;
+  if(!drag||e.pointerId!==drag.pointer)return;
   if(!drag.active&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>10){
    drag.active=true;zones.classList.add('on');
    if(drag.img){drag.ghost=document.createElement('img');drag.ghost.id='dragGhost';drag.ghost.src=drag.img;document.body.appendChild(drag.ghost)}
@@ -2685,13 +2786,14 @@ window.addEventListener('wheel',function(e){
   }
  },{passive:false});
  document.addEventListener('pointerup',e=>{
-  if(!drag)return;
+  if(!drag||e.pointerId!==drag.pointer)return;
   const wasActive=drag.active,id=drag.id;
   const hot=[...zones.querySelectorAll('div')].find(z=>{const r=z.getBoundingClientRect();return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom});
   zones.classList.remove('on');
   zones.querySelectorAll('div').forEach(z=>z.classList.remove('hot'));
   if(drag.ghost)drag.ghost.remove();
   drag=null;
+  clearTimeout(hold);
   if(!wasActive)return;
   const block=ev=>{ev.stopPropagation();ev.preventDefault();document.removeEventListener('click',block,true)};
   document.addEventListener('click',block,true);
@@ -2699,7 +2801,7 @@ window.addEventListener('wheel',function(e){
   const entry=typeof list!=='undefined'?list.find(y=>y.id===id):null;
   if(!hot||!entry)return;
   const target=Number(hot.dataset.s),x={...entry};
-  if(target===9){x.deleted=true;x.trashed=true;x.vote=0}
+  if(target===9){x.deleted=true;x.trashed=true;x.vote=0;x.n=0;x.s=0}
   else if(target===4){x.deleted=false;x.trashed=false;
    const v=prompt('Voto per la Top 50 (da 1 a 10):',x.vote||'');
    if(v===null)return;
@@ -2711,62 +2813,33 @@ window.addEventListener('wheel',function(e){
    if(target!==3&&x.n>=x.m)x.n=Math.max(0,x.m-1);
   }
   if(x.n===x.m&&target!==9)x.s=3;if(x.s===3&&target!==9)x.n=x.m;
-  const dupes=target===9?list.filter(y=>y&&y.id!==x.id&&y.c===x.c&&!y.trashed&&(y.t||'').toLowerCase().replace(/\s*\(\d+\)\s*$/,'')===(x.t||'').toLowerCase().replace(/\s*\(\d+\)\s*$/,'')):[];
-  dupes.forEach((d,i)=>setTimeout(()=>applyChange(d.id,{...d,deleted:true,trashed:true,vote:0},typeof base!=='undefined'?base:location.hash.slice(1)),900*(i+1)));
-  const attempt=(k)=>{const cur=list.find(y=>y&&y.id===x.id);
-   if(cur&&((target===9&&cur.trashed)||(target!==9&&!cur.trashed&&cur.s===x.s)))return;
-   if(typeof applyChange==='function')applyChange(x.id,x,typeof base!=='undefined'?base:location.hash.slice(1));
-   if(k<6)setTimeout(()=>attempt(k+1),700)};
-  attempt(0);
+  if(!same(entry,x)&&typeof applyChange==='function')applyChange(x.id,x,typeof base!=='undefined'?base:location.hash.slice(1));
+
  });
  document.addEventListener('dragstart',e=>{if(e.target.closest('#grid article,#hero .stand'))e.preventDefault()});
- document.addEventListener('pointercancel',()=>{zones.classList.remove('on');if(drag&&drag.ghost)drag.ghost.remove();drag=null});
+ document.addEventListener('pointercancel',e=>{if(!drag||e.pointerId!==drag.pointer)return;zones.classList.remove('on');if(drag&&drag.ghost)drag.ghost.remove();drag=null});
 })();
 </script>
 
 <script id="cestino">
 (function(){
- const cats=['film','serie','anime'];
- let trashView=false,trashCat=2;
- function catFromHash(){const m=location.hash.match(/#\/(film|serie|anime)\//);return m?cats.indexOf(m[1]):2}
- function addTab(){
-  const tabs=document.getElementById('tabs');if(!tabs||![...tabs.querySelectorAll('a')].some(a=>a.textContent==='Top 50'))return;
-  let a=tabs.querySelector('[data-cestino]');
-  if(!a){a=document.createElement('a');a.textContent='Cestino';a.dataset.cestino='1';a.href='#';
-   a.addEventListener('click',e=>{e.preventDefault();trashCat=catFromHash();trashView=true;renderTrash()});
-   tabs.appendChild(a);}
-  a.classList.toggle('on',trashView);
-  if(trashView)tabs.querySelectorAll('a:not([data-cestino])').forEach(x=>x.classList.remove('on'));
- }
- function renderTrash(){
-  if(!trashView)return;
-  const tabs=document.getElementById('tabs');
-  if(tabs&&![...tabs.querySelectorAll('a')].some(a=>a.textContent==='Top 50')){
-   const c=cats[trashCat];
-   tabs.innerHTML='<a href="#/'+c+'/continua/">Continua</a><a href="#/'+c+'/in-pausa/">In pausa</a><a href="#/'+c+'/completati/">Completati</a><a href="#/'+c+'/top-50/">Top 50</a>';
-  }
+ window.namiTrash=function renderTrash(trashCat){
+  pager.hidden=true;gridCache=null;page=pages=1
+
   const hero=document.getElementById('hero'),grid=document.getElementById('grid'),gallery=document.getElementById('gallery');
   if(hero)hero.hidden=true; if(gallery)gallery.hidden=true;
   if(!grid)return; grid.hidden=false;
   const rows=(typeof list!=='undefined'?list:[]).filter(x=>x&&x.c===trashCat&&(x.trashed||(window.__namiTrash&&window.__namiTrash.has(x))));
   grid.innerHTML='<div class="shelf carousel-shelf"><div class="carousel-track" data-trash-ok="1">'+
-   (rows.length?rows.map(x=>'<article data-entry="'+x.id+'"><button type="button"><img alt="" src="'+((typeof pics!=='undefined'&&pics[x.id])||'')+'"></button><div class="lista-caption"><b></b><span></span></div></article>').join('')
+   (rows.length?rows.map(x=>'<article data-entry="'+x.id+'"><button type="button" aria-label="Modifica '+esc(x.t)+'" onclick="edit('+x.id+')">'+(pics[x.id]?'<img alt="" src="'+esc(pics[x.id])+'">':'<span class="blank">'+esc(Array.from(x.t)[0])+'</span>')+'</button><div class="lista-caption"><b></b><span></span></div></article>').join('')
    :'<p style="opacity:.6;padding:30px 2px;grid-column:1/-1;font-size:15px">Cestino vuoto. Trascina una copertina sulla tendina Cestino per farla sparire da ovunque.</p>')+
    '</div></div>';
   grid.querySelectorAll('article').forEach(a=>{
    const x=list[Number(a.dataset.entry)];
    a.querySelector('b').textContent=x.t;a.querySelector('span').textContent=x.year||'';
   });
-  addTab();
  }
- document.addEventListener('click',e=>{
-  if(e.target.closest('#tabs a:not([data-cestino]),#cats a'))trashView=false;
- },true);
- new MutationObserver(()=>addTab()).observe(document.getElementById('tabs'),{childList:true});
- setInterval(()=>{addTab();const g=document.getElementById('grid');
-  if(trashView&&g&&!g.querySelector('[data-trash-ok]'))renderTrash();
- },400);
- setTimeout(addTab,300);
+
 })();
 </script>
 
@@ -2774,20 +2847,22 @@ window.addEventListener('wheel',function(e){
 (function(){
  // clic copertina -> apre il link salvato
  document.addEventListener('click',e=>{
-  const art=e.target.closest('#grid article[data-entry]');
+  if(e.defaultPrevented||e.target.closest('.plus,[data-trash-ok]'))return;
+  const art=e.target.closest('#grid article[data-entry] > button:not(.plus)')?.closest('article');
   const stand=e.target.closest('#hero .stand');
   const id=art?Number(art.dataset.entry):(stand?Number(document.getElementById('hero').dataset.entry):NaN);
   const entry=typeof list!=='undefined'?list.find(y=>y.id===id):null;
   if(!Number.isFinite(id)||!entry)return;
-  let links={};try{links=JSON.parse(localStorage.namiLink||'{}')}catch{}
-  const u=links[entry.t.trim().toLowerCase()]||(entry.c===2?'https://animeunity.cv/archive?query='+encodeURIComponent(entry.t):'');
+  const links=readLinks();
+  const u=webLink(links[entry.t.trim().toLowerCase()])||(entry.c===2?'https://animeunity.cv/archive?query='+encodeURIComponent(entry.t):'');
   if(u){e.preventDefault();e.stopPropagation();
    if(u.includes('/archive?')&&entry.c===2){
     const w=window.open('about:blank','_blank');
+    if(w)w.opener=null;
     fetch('https://animeunity.cv/api/search?q='+encodeURIComponent(entry.t)).then(r=>r.json()).then(j=>{
      const d=(j.data||[])[0];
      const direct=d?'https://animeunity.cv/anime/'+d.id+'-'+d.slug:u;
-     let l={};try{l=JSON.parse(localStorage.namiLink||'{}')}catch{}
+     const l=readLinks();if(webLink(l[entry.t.trim().toLowerCase()])&&l[entry.t.trim().toLowerCase()]!==u){if(w)w.location=webLink(l[entry.t.trim().toLowerCase()]);return}
      l[entry.t.trim().toLowerCase()]=direct;localStorage.setItem('namiLink',JSON.stringify(l));
      if(w)w.location=direct;
     }).catch(()=>{if(w)w.location=u});
@@ -2833,11 +2908,11 @@ window.addEventListener('wheel',function(e){
    busy.add(key);queue.push(x);if(queue.length===1)worker();
   });
  }
- new MutationObserver(scan).observe(document.body,{childList:true,subtree:true});
- setInterval(scan,1500);scan();
+ new MutationObserver(scan).observe(grid,{childList:true,subtree:true});
+ scan();
 })();
 </script>
-</html><style>
+<style>
 body:not(.no-logo) #wallOpen{display:none!important}body.no-logo #brandLogo{opacity:.6}body.no-logo #brandLogo:hover,body.no-logo #brandLogo:focus-visible{opacity:1}
 .carousel-track article b{position:static;width:auto;height:auto;margin:7px 0 2px;clip-path:none;display:block;font-size:13px}
 .carousel-track footer{font-size:11px}
@@ -2874,9 +2949,9 @@ async function find(q,k){
 modal.addEventListener('input',e=>{
  const i=e.target,f=i.form;if(!f||i.name!=='t'||!modal.querySelector('h2')?.textContent.startsWith('Aggiungi'))return
  let box=f.querySelector('#sugg');if(!box){box=document.createElement('div');box.id='sugg';i.closest('label').after(box)}
- clearTimeout(t);const q=i.value.trim(),me=++n;box.replaceChildren();if(q.length<3)return
- t=setTimeout(async()=>{try{const r=await find(q,cat);if(me!==n)return
-  box.append(...r.map(x=>{const b=document.createElement('button');b.type='button';b.textContent=x.t;b.onclick=async()=>{i.value=x.t;box.replaceChildren();const v=++n;try{const m=await x.m();if(m&&v===n&&f.isConnected){f.m.value=m;f.m.dispatchEvent(new Event('input',{bubbles:true}))}}catch{}};return b}))
+ clearTimeout(t);const q=i.value.trim(),me=++n,kind=cat;box.replaceChildren();if(q.length<3)return
+ t=setTimeout(async()=>{try{const r=await find(q,kind);if(me!==n||kind!==cat||!f.isConnected)return
+  box.append(...r.map(x=>{const b=document.createElement('button');b.type='button';b.textContent=x.t;b.onclick=async()=>{i.value=x.t;box.replaceChildren();const v=++n;try{const m=await x.m();if(m&&v===n&&kind===cat&&f.isConnected){f.m.value=m;f.m.dispatchEvent(new Event('input',{bubbles:true}))}}catch{}};return b}))
  }catch{if(me===n)box.textContent='Suggerimenti non disponibili: compila a mano.'}},350)
 })
 })()
@@ -2937,7 +3012,7 @@ setInterval(()=>{
  if(best!==el||Math.abs(left-x)>1.5){el=best;x=left;since=now;cap.classList.add('away');return}
  if(now-since<250)return
  if(!home){const img=el.querySelector('img'),name=el.querySelector('.ct')?.textContent||img?.alt||''
-  cap.firstChild.textContent=name;cap.lastChild.textContent=el.dataset.news||[el.querySelector('.yr')?.textContent,name&&'★ '+vote(name)].filter(Boolean).join(' · ')}
+  if(cap.firstChild.textContent!==name)cap.firstChild.textContent=name;const subtitle=el.dataset.news||[el.querySelector('.yr')?.textContent,name&&'★ '+vote(name)].filter(Boolean).join(' · ');if(cap.lastChild.textContent!==subtitle)cap.lastChild.textContent=subtitle}
  cap.classList.remove('away');ambient(el.querySelector('img')?.src||'')
 },150)
 })()
@@ -2960,7 +3035,7 @@ setInterval(()=>{
 @media(prefers-reduced-motion:reduce){.cap,.wheel-caption,#amb canvas{transition:none}}
 </style>
 <style>body.wall-open header a.on,body.wall-open header a.aperta{color:#fff;box-shadow:0 2px #fff}</style>
-<style>@media(min-width:691px){#nw>.nk:first-child{position:fixed;left:50%;transform:translateX(-50%);top:var(--nk,110px);z-index:5}}</style>
+<style>@media(min-width:691px){#newsPanel:has(#nw) .news-tabs{justify-content:flex-start}#nw>.nk:first-child{position:fixed;left:50%;transform:translateX(-50%);top:var(--nk,110px);z-index:5}}</style>
 <script>
 // allinea Film/Serie/Anime alla riga di "Per te" e "Seguiti"
 ;(()=>{const metti=()=>{const a=document.querySelector('.news-tabs a, .news-tabs button'),n=document.querySelector('#nw>.nk:first-child');if(!a||!n||!n.firstElementChild)return
@@ -2978,9 +3053,9 @@ new MutationObserver(()=>requestAnimationFrame(metti)).observe(document.body,{ch
 <script>
 (()=>{
 const KEY='namiLink'
-let links={};try{links=JSON.parse(localStorage[KEY]||'{}')}catch{}
+const getLink=t=>webLink(readLinks()[id(t)])
 const id=t=>t.trim().toLowerCase()
-const store=(t,u)=>{if(u)links[id(t)]=u;else delete links[id(t)];try{localStorage[KEY]=JSON.stringify(links)}catch{}}
+const store=(t,u)=>{const links=readLinks();if(u)links[id(t)]=u;else delete links[id(t)];try{localStorage[KEY]=JSON.stringify(links)}catch{notice("Link non salvato. Spazio locale esaurito.")}}
 const clean=u=>{u=u.trim();if(!u)return '';if(!/^[a-z][a-z0-9+.-]*:/i.test(u))u='https://'+u;try{const x=new URL(u);return /^https?:$/.test(x.protocol)?x.href:''}catch{return ''}}
 const title=()=>{const b=document.querySelector('.home .wheel-caption b');return b?.getClientRects().length&&newsPanel.hidden&&!document.body.classList.contains('disc-on')?b.textContent:''}
 function ask(t){
@@ -2993,9 +3068,9 @@ function ask(t){
  i.oninput=()=>i.setCustomValidity('')
  document.body.append(f);i.focus()
 }
-const open_=t=>{if(!t)return;const u=links[id(t)];if(u)location.assign(u);else ask(t)}
+const open_=t=>{if(!t)return;const u=getLink(t);if(u)location.assign(u);else ask(t)}
 addEventListener('wheel',e=>{
- if(!e.target.closest?.('.home'))return
+ if(e.ctrlKey||e.metaKey||!e.target.closest?.('.home'))return
  const g=namiGesto(e),mouse=!e.deltaX&&e.wheelDeltaY&&e.wheelDeltaY%120===0
  if(!g.axis){g.axis=!mouse&&Math.abs(e.deltaY)>Math.abs(e.deltaX)*1.3?'y':'x';g.title=title()}
  if(g.axis!=='y')return
@@ -3009,9 +3084,10 @@ addEventListener('pointerup',e=>{if(!d)return;const dx=e.clientX-d.x,dy=e.client
 addEventListener('keydown',e=>{if(e.key==='ArrowUp'&&title()&&!modal.open&&!e.target.matches('input,select,textarea')){e.preventDefault();open_(title())}})
 // campo link nel modulo Aggiungi / Modifica
 new MutationObserver(()=>{const f=modal.querySelector('form:not(#auth)');if(!f||!f.t||f.querySelector('[name=link]'))return
- const l=document.createElement('label');l.textContent='Link per guardarlo';const i=document.createElement('input');i.name='link';i.placeholder='https://…';i.value=links[id(f.t.value)]||'';l.append(i);f.t.closest('label').after(l)
+ const l=document.createElement('label');l.textContent='Link per guardarlo';const i=document.createElement('input');i.name='link';i.placeholder='https://…';i.value=getLink(f.t.value);i.defaultValue=i.value;i.oninput=()=>i.setCustomValidity('');l.append(i);f.t.closest('label').after(l)
 }).observe(modal,{childList:true,subtree:true})
-modal.addEventListener('submit',e=>{const f=e.target;if(f.link&&f.t){const u=clean(f.link.value);if(u||!f.link.value.trim())store(f.t.value,u)}},true)
+modal.addEventListener('submit',e=>{const f=e.target;if(f.link&&f.t){const u=clean(f.link.value);if(!u&&f.link.value.trim()){e.preventDefault();e.stopImmediatePropagation();f.link.setCustomValidity('Link non valido');f.link.reportValidity();return}
+ if(f.link.value!==f.link.defaultValue)f.commitLink=()=>store(f.t.value,u);else f.commitLink=null}},true)
 })()
 </script>
 <style>#follows{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:760px;flex:none}
@@ -3036,7 +3112,7 @@ body.cal-open>:is(#tabs,#display,#pager),body.wall-open>#caldlg{display:none!imp
 .caltabs button{background:none;border:0;border-radius:0;padding:8px 0;color:var(--dim);font-size:14px}
 .caltabs button[aria-pressed=true]{color:#dfd3ff;box-shadow:inset 0 -2px #c0a4ff}
 .caltabs.months{text-transform:capitalize}
-#callist{flex:1!important;min-height:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior:contain;scrollbar-width:none}
+#callist{flex:1!important;min-height:0;overflow-x:auto;overflow-y:auto;touch-action:pan-x pan-y;overscroll-behavior:contain;scrollbar-width:none}
 .tl{position:relative;height:100%;min-width:100%}
 .tl::before{content:'';position:absolute;left:0;right:0;top:42px;height:2px;background:linear-gradient(90deg,#ffda7b,#c7a9ff66 240px)}
 .stop{position:absolute;top:0;bottom:0}
@@ -3071,11 +3147,11 @@ const now=new Date(),today=[now.getFullYear(),now.getMonth()+1,now.getDate()].ma
 const norm=t=>String(t).toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')
 const saved=()=>{try{return JSON.parse(localStorage.namiConsigli||'{}').saved||[]}catch{return []}}
 const mineTitles=()=>[...list.filter(x=>!x.deleted).map(x=>x.t),...saved().map(x=>x.t)].map(norm).filter(Boolean)
-const isMine=e=>{const t=norm(e.t);return mineTitles().some(m=>t===m||(m.length>5&&t.startsWith(m)))||(e.who||[]).some(w=>(newsFollows||[]).some(f=>norm(f.label)===norm(w)))}
+const isMine=(e,titles=mineTitles())=>{const t=norm(e.t);return titles.some(m=>t===m||(m.length>5&&t.startsWith(m)))||(e.who||[]).some(w=>(newsFollows||[]).some(f=>norm(f.label)===norm(w)))}
 const json=async(u,o)=>{const r=await fetch(u,{...o,signal:AbortSignal.timeout(12000)});if(!r.ok)throw 0;return r.json()}
 const items=new Map(),failed=new Set();let type='',only=false,loading=0,started=false
 const add=e=>{if(e.date&&e.date<today.slice(0,e.date.length))return;const k=e.type+norm(e.t);const old=items.get(k);if(!old||(!old.date&&e.date)||(!old.img&&e.img))items.set(k,{...old,...e})}
-async function source(name,fn){loading++;draw();try{await fn()}catch{failed.add(name)}loading--;draw()}
+async function source(name,fn){loading++;scheduleDraw();try{await fn()}catch{failed.add(name)}loading--;scheduleDraw()}
 // Calendario uguale per tutti: 20 film, 20 serie, 20 anime (controllate il 22/12/2026; film e serie date USA, anime date Giappone)
 // Ogni riga: [titolo, data, nome usato per cercare la copertina, nota]
 const FILM=[['The Beekeeper 2','2027-01-15'],['Children of Blood and Bone','2027-01-15'],['L’era glaciale: Boiling Point','2027-02-05','Ice Age: Boiling Point'],['Narnia: Il nipote del mago','2027-02-12',"Narnia: The Magician's Nephew"],['Sonic 4','2027-03-19','Sonic the Hedgehog 4 (film)'],['Godzilla x Kong: Supernova','2027-03-26'],['The Legend of Zelda','2027-04-30','The Legend of Zelda (film)'],['Dragon Trainer 2 (live action)','2027-05-21','How to Train Your Dragon 2 (2027 film)'],['Star Wars: Starfighter','2027-05-28'],['Spider-Man: Beyond the Spider-Verse','2027-06-18'],['Shrek 5','2027-06-30'],['Man of Tomorrow','2027-07-09','Man of Tomorrow (film)'],['A Minecraft Movie Squared','2027-07-23'],['I Simpson: il nuovo film','2027-09-03','The Simpsons vs. the Future: The Movie'],['Frozen III','2027-11-24'],['Avengers: Secret Wars','2027-12-17'],['The Hunt for Gollum','2027-12-17','The Lord of the Rings: The Hunt for Gollum'],['The Batman: Parte II','2028-02-18','The Batman Part II'],['Gli Incredibili 3','2028-06-16','Incredibles 3'],['Avatar 4','2029-12-21']]
@@ -3083,7 +3159,9 @@ const SERIE=[['Harry Potter','2026-12-25','Harry Potter','Stagione 1'],['The Pit
 const ANIME=[['Marriagetoxin 2','2027-01-05','Marriagetoxin'],['Are You a Landmine, Chihara-san?','2027-01-07','Jirai nan desu ka? Chihara-san'],['The Guy She Was Interested In Wasn’t a Guy at All','2027-01-08','Ki ni Natteru Hito ga Otoko ja Nakatta'],['Mashle 3','2027-01-09','Mashle'],['One-Punch Man 3 (parte 2)','2027-01-09','One Punch Man 3'],['Yaiba 2','2027-01-09','Shin Samurai-den YAIBA'],['Akane-banashi 2','2027-01-09','Akane-banashi'],['The Fable 2','2027-01-09','The Fable'],['Hirayasumi','2027-01-09','Hirayasumi'],['Dengeki Daisy','2027-01-09','Dengeki Daisy'],['Shangri-La Frontier 3','2027-01-10','Shangri-La Frontier'],['Red Cat Ramen 2','2027-01-10','Ramen Akaneko'],['Red Riding Hood: A Detective Story','2027-01-11','Akazukin, Tabi no Tochuu de Shitai to Deau'],['I Got a Cheat Skill in Another World 2','2027-01-12','Isekai de Cheat Skill'],['Spice and Wolf 2','2027-01-13','Ookami to Koushinryou merchant meets the wise wolf'],['The World’s Finest Assassin 2','2027-01-13','Sekai Saikou no Ansatsusha'],['Sakamoto Days 2','2027-01-18','Sakamoto Days'],['Sekiro: No Defeat','2027-01','Sekiro: No Defeat'],['The Cat and the Dragon 2','2027-01-09','Neko to Ryuu'],['The One Piece','2027-02-04','THE ONE PIECE']]
 const TIPI=[['Film',FILM],['Serie',SERIE],['Anime',ANIME]]
 const cerca=x=>x[2]||x[0]
-const foto=(type,t,img,url)=>{const k=type+norm(t),old=items.get(k);if(old&&img){items.set(k,{...old,img,url:url||old.url});draw()}}
+let frame=0
+function scheduleDraw(){if(!frame&&d.open)frame=requestAnimationFrame(()=>{frame=0;draw()})}
+const foto=(type,t,img,url)=>{const k=type+norm(t),old=items.get(k);if(old&&img){items.set(k,{...old,img,url:url||old.url});scheduleDraw()}}
 async function copertineFilm(){
  const r=await json('https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=pageimages&piprop=thumbnail&pithumbsize=500&pilicense=any&pilimit=20&titles='+encodeURIComponent(FILM.map(cerca).join('|')))
  const q=r.query,giro=t=>{for(const l of [q.normalized,q.redirects])t=l?.find(x=>x.from===t)?.to||t;return t}
@@ -3133,7 +3211,7 @@ const press=(label,on,fn)=>{const c=el('button',label);c.type='button';c.setAttr
 const followed=e=>saved().find(x=>norm(x.t)===norm(e.t))
 const DAY=86400000,noon=t=>new Date(t+'T12:00')
 // data usata per la posizione: mese o anno senza giorno vanno in fondo al periodo
-const when=e=>e.date.length===10?e.date:e.date.length===7?e.date+'-28':e.date?e.date+'-12-31':'9999'
+const when=e=>e.date.length===10?e.date:e.date.length===7?e.date+'-'+new Date(+e.date.slice(0,4),+e.date.slice(5),0).getDate():e.date?e.date+'-12-31':'9999'
 const mode=()=>cw>=100?'day':cw>=70?'week':cw>=44?'month':'year'
 function group(e){
  const m=mode()
@@ -3172,8 +3250,9 @@ function layout(){
  line.style.top=Math.max(0,(box.clientHeight-used-66)/2)+'px'
 }
 function draw(){
- if(!d.open)return
- const seen=new Set(),rows=[...items.values()].filter(e=>(!type||e.type===type)&&(!only||isMine(e))&&(!e.date||when(e)>=today)).sort((a,b)=>when(a).localeCompare(when(b))).filter(e=>{const k=e.img||key(e);return !seen.has(k)&&seen.add(k)})
+ if(!d.open||pinch)return
+ const titles=mineTitles()
+ const seen=new Set(),rows=[...items.values()].filter(e=>(!type||e.type===type)&&(!only||isMine(e,titles))&&(!e.date||when(e)>=today)).sort((a,b)=>when(a).localeCompare(when(b))).filter(e=>{const k=key(e);return !seen.has(k)&&seen.add(k)})
  const kinds=el('div','','caltabs')
  for(const [v,l] of [['','Tutto'],['Anime','Anime'],['Serie','Serie'],['Film','Film']])kinds.append(press(l,type===v,()=>{type=v;draw()}))
  
@@ -3184,7 +3263,7 @@ function draw(){
  for(const g of [...groups.values()].sort((a,b)=>a.date.localeCompare(b.date))){
   const s_=el('section','','stop');s_.dataset.date=g.date;s_.dataset.n=g.list.length;s_.append(el('h3',g.label))
   const stack=el('div','','stack')
-  for(const e of g.list){const b_=el('button');b_.type='button';b_.dataset.k=key(e);b_.title=e.t+' · '+long(e);b_.setAttribute('aria-label',b_.title);b_.append(cover(e));if(mode()==='day')b_.append(el('span',(isMine(e)?'★ ':'')+e.t));b_.onclick=()=>{picked=key(e);info(e)};stack.append(b_)}
+  for(const e of g.list){const b_=el('button');b_.type='button';b_.dataset.k=key(e);b_.title=e.t+' · '+long(e);b_.setAttribute('aria-label',b_.title);b_.append(cover(e));if(mode()==='day')b_.append(el('span',(isMine(e,titles)?'★ ':'')+e.t));b_.onclick=()=>{picked=key(e);info(e)};stack.append(b_)}
   s_.append(stack);line.append(s_)
  }
  const left=d.querySelector('#callist')?.scrollLeft||0
@@ -3194,20 +3273,28 @@ function draw(){
  info(rows.find(e=>key(e)===picked))
 }
 // Zoom attorno al punto sotto il cursore
-function zoomBy(f,cx){
+function zoomBy(f,cx,finish=false){
  let box=d.querySelector('#callist');if(!box)return
  const start=box.scrollLeft<4,px=cx-box.getBoundingClientRect().left,at=box.scrollLeft+px
  const all=[...box.firstChild.children],col=all.filter(c=>c.offsetLeft<=at).pop()||all[0]
- const date=col.dataset.date,off=at-col.offsetLeft,before=mode()
+ const anchor=col.querySelector("button")?.dataset.k,off=at-col.offsetLeft,before=mode()
  cw=Math.max(24,Math.min(160,cw*f))
- if(mode()!==before){draw();box=d.querySelector('#callist')}else layout()
- const to=date?[...box.firstChild.children].filter(c=>c.dataset.date&&c.dataset.date.slice(0,7)<=date.slice(0,7)).pop():null
+ const redraw=finish||(!pinch&&mode()!==before)
+ if(redraw){draw();box=d.querySelector('#callist')}else layout()
+ const to=!redraw?col:anchor?[...box.querySelectorAll('button')].find(b=>b.dataset.k===anchor)?.closest('.stop'):null
  box.scrollLeft=start?0:(to?.offsetLeft||0)+off-px
 }
 const span=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY)
-let pinch=0
+let pinch=0,pinchX=0
 d.addEventListener('touchstart',e=>{if(e.touches.length===2)pinch=span(e.touches)},{passive:true})
-d.addEventListener('touchmove',e=>{if(e.touches.length!==2||!pinch)return;e.preventDefault();const r=span(e.touches);zoomBy(r/pinch,(e.touches[0].clientX+e.touches[1].clientX)/2);pinch=r},{passive:false})
+d.addEventListener('touchmove',e=>{if(e.touches.length!==2||!pinch)return;e.preventDefault();const r=span(e.touches);if(!r)return;pinchX=(e.touches[0].clientX+e.touches[1].clientX)/2;zoomBy(r/pinch,pinchX);pinch=r},{passive:false})
+function endPinch(e){
+ if(!pinch||e.touches.length>=2)return
+ pinch=0
+ if(d.open)zoomBy(1,pinchX,true)
+}
+d.addEventListener('touchend',endPinch)
+d.addEventListener('touchcancel',endPinch)
 d.addEventListener('keydown',e=>{
  e.stopPropagation()
  const box=d.querySelector('#callist'),step={ArrowLeft:-1,ArrowRight:1}[e.key]
@@ -3226,13 +3313,14 @@ const link_=document.createElement('a');link_.href='#/calendario/';link_.textCon
 link_.onclick=e=>{e.preventDefault();e.stopPropagation();go('/calendario/')}
 newsLink.after(link_)
 window.namiCal={
+ get visible(){return d.open},
  show(){
   if(!newsFollows)loadFollows()
   const was=!d.hidden;d.hidden=false;document.body.classList.add('cal-open');link_.classList.add('on');link_.setAttribute('aria-current','page')
   cats.innerHTML=types.map((t,i)=>link(path(i,0),t,false)).join('');document.title='Uscite — Nami'
   load();draw();if(!was)d.querySelector('#callist').scrollLeft=0
  },
- hide(){d.hidden=true;document.body.classList.remove('cal-open');link_.classList.remove('on');link_.removeAttribute('aria-current')}
+ hide(){pinch=0;d.hidden=true;document.body.classList.remove('cal-open');link_.classList.remove('on');link_.removeAttribute('aria-current')}
 }
 const prevKeys=onkeydown
 onkeydown=e=>{
@@ -3272,7 +3360,7 @@ function paint(){
  box.replaceChildren(wrap)
 }
 const r0=renderNews
-renderNews=(...a)=>{r0(...a);if(newsView==='seguiti'){if(!newsFollows)loadFollows();else paint()}}
+renderNews=(...a)=>{r0(...a);if(newsView==='seguiti'){if(newsFollows)paint()}}
 if(!newsPanel.hidden)renderNews()
 })()
 </script>
@@ -3335,7 +3423,7 @@ function zoom(f,cx,cy){
 }
 function paint(){
  tabs_.innerHTML=[[0,'Continua'],[1,'In pausa'],[3,'Completati']].map(([v,t])=>'<a tabindex="0" data-s="'+v+'"'+(stato===v?' class="on" aria-current="page"':'')+'>'+t+'</a>').join('')
- world.innerHTML=items().map(a=>'<button data-id="'+a.id+'" aria-label="'+esc(a.t)+'">'+(pics[a.id]?'<img alt="" src="'+pics[a.id]+'">':esc(Array.from(a.t)[0]))+'<b>'+esc(a.t)+'</b></button>').join('')||'<p style="white-space:nowrap">Nessun titolo qui.</p>'
+ world.innerHTML=items().map(a=>'<button data-id="'+a.id+'" aria-label="'+esc(a.t)+'">'+(pics[a.id]?'<img alt="" src="'+esc(pics[a.id])+'">':esc(Array.from(a.t)[0]))+'<b>'+esc(a.t)+'</b></button>').join('')||'<p style="white-space:nowrap">Nessun titolo qui.</p>'
  cats.querySelectorAll('a').forEach((a,i)=>{a.classList.toggle('on',i===kind);a.toggleAttribute('aria-current',i===kind)})
  header.querySelectorAll('#mainNav > a.on,#mainNav > a[aria-current]').forEach(a=>{off.push([a,a.className,a.getAttribute('aria-current')]);a.classList.remove('on');a.removeAttribute('aria-current')})
  fit()
@@ -3344,7 +3432,7 @@ function close(){
  if(!isOpen())return
  wall.hidden=true;document.body.classList.remove('wall-open');header.querySelector('a.aperta')?.classList.remove('aperta')
  off.forEach(([a,c,cur])=>{a.className=c;if(cur)a.setAttribute('aria-current',cur)});off=[]
- navigate()
+ paintedBase=null;navigate()
 }
 tabs_.onclick=e=>{const a=e.target.closest('a');if(a){stato=stato===+a.dataset.s?-1:+a.dataset.s;paint()}}
 tabs_.onkeydown=e=>{if(e.key==='Enter')e.target.click()}
@@ -3366,12 +3454,12 @@ box.addEventListener('pointermove',e=>{
  if(other){
   moved+=10
   const before=Math.hypot(old.clientX-other.clientX,old.clientY-other.clientY),after=Math.hypot(e.clientX-other.clientX,e.clientY-other.clientY)
-  zoom(after/before,(e.clientX+other.clientX)/2,(e.clientY+other.clientY)/2)
+  if(before>0&&after>0)zoom(after/before,(e.clientX+other.clientX)/2,(e.clientY+other.clientY)/2)
  }else if(moved>6){x+=dx;y+=dy;box.classList.add('drag');place()}
 })
 const up=e=>{points.delete(e.pointerId);box.classList.remove('drag')}
 for(const t of ['pointerup','pointercancel','pointerleave'])box.addEventListener(t,up)
-world.onclick=e=>{const b=e.target.closest('button');if(b&&moved<=6){close();edit(+b.dataset.id)}}
+world.onclick=e=>{const b=e.target.closest('button');if(b&&(e.detail===0||moved<=6)){close();edit(+b.dataset.id)}}
 window.addEventListener('click',e=>{
  if(!isOpen()||!header.contains(e.target))return
  const a=e.target.closest('#cats a')
@@ -3380,7 +3468,7 @@ window.addEventListener('click',e=>{
 },true)
 addEventListener('resize',()=>{if(isOpen())fit()})
 addEventListener('popstate',close)
-addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.open)close()})
+addEventListener('keydown',e=>{if(e.key==='Escape'&&isOpen()&&!modal.open){e.preventDefault();close()}})
 const open=document.createElement('button')
 open.id='wallOpen';open.title='Vedi tutta la libreria';open.setAttribute('aria-label',open.title)
 open.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z"/></svg>'
@@ -3441,9 +3529,25 @@ const KIND={film:0,serie:1,anime:2}
 const EXTRA=['namiLink','namiConsigli']
 async function restore(data){
  const clean=normalize(data.items)
- if(user)await api('save',{name:user,items:clean,rev})
- else{localStorage.setItem('nami-backup-import',localStorage.getItem('nami')||JSON.stringify(list));localStorage.setItem('nami',JSON.stringify(clean))}
- for(const k of EXTRA)if(typeof data.extra?.[k]==='string')localStorage.setItem(k,data.extra[k])
+ for(const k of EXTRA)if(typeof data.extra?.[k]==='string'){
+  const value=JSON.parse(data.extra[k])
+  if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Backup non valido.')
+  if(k==='namiLink'&&Object.values(value).some(v=>!webLink(v)))throw Error('Link non valido nel backup.')
+  if(k==='namiConsigli'&&['saved','trash','seen'].some(n=>n in value&&(!Array.isArray(value[n])||value[n].some(x=>!x||typeof x.t!=='string'))))throw Error('Consigli non validi nel backup.')
+ }
+ const extra=EXTRA.filter(k=>typeof data.extra?.[k]==='string')
+ const prior=new Map(extra.map(k=>[k,localStorage.getItem(k)]))
+ try{
+  if(!user)localStorage.setItem(libraryKey('nami-backup-import'),localStorage.getItem(libraryKey('nami'))||JSON.stringify(list))
+  for(const k of extra)localStorage.setItem(k,data.extra[k])
+  if(user)await api('save',{name:user,items:clean,rev})
+  else storeLibrary('nami',JSON.stringify(clean))
+ }catch(err){
+  for(const [k,v] of prior)if(localStorage.getItem(k)!==v){if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}
+  throw err
+ }
+
+
  location.reload()
 }
 function download(){
@@ -3452,7 +3556,8 @@ function download(){
  a.download='nami-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }
 function menu(){
- const old=localStorage.getItem('nami-backup-import')
+  modal.toggleAttribute('data-list-menu',!modal.open||modal.hasAttribute('data-list-menu'))
+ const old=localStorage.getItem(libraryKey('nami-backup-import'))
  modal.setAttribute('aria-label','La tua lista')
  const row=(id,label)=>'<button id="'+id+'" style="width:100%;margin-top:10px">'+label+'</button>'
  modal.innerHTML='<div class=row><h2>La tua lista</h2><button aria-label="Chiudi" onclick="closeSheet()">✕</button></div>'+row('limp','Carica la mia lista')+row('lexp','Esporta')+row('lres','Ripristina backup da file')+(old&&!user?row('lundo','Annulla ultima importazione'):'')
@@ -3468,7 +3573,7 @@ function read(text){
  const found=new Map();let skipped=0
  for(const x of data.items){
   const c=KIND[x?.type],t=typeof x?.title==='string'?x.title.trim().slice(0,80):''
-  if(c===undefined||!t){skipped++;continue}
+  if(!Object.hasOwn(KIND,x?.type)||c===undefined||!t){skipped++;continue}
   const done=x.status==='Completed'
   const seen=Math.trunc(x.epWatched)||0,m=Math.trunc(c?x.epTotal:x.info?.duration)||(done&&seen)||99999
   found.set(c+':'+titleKey(t),{c,t,m:Math.max(1,m),n:done?m:c||seen>1?seen:0,s:done?3:x.status==='Dropped'?1:0,
@@ -3479,16 +3584,16 @@ function read(text){
 async function apply(found,replace){
  const next=list.map(x=>{
   const k=x.c+':'+titleKey(x.t),n=found.get(k)
-  if(n){found.delete(k);const total=n.m===99999?x.m:n.m;return {...x,...n,m:total,n:n.s===3?total:n.n,img:n.img||x.img}}
+  if(n){found.delete(k);const total=n.m===99999?x.m:n.m;return {...x,...n,trashed:false,m:total,n:n.s===3?total:n.n,img:n.img||x.img}}
   return replace?{...x,deleted:true,n:0,s:0,vote:0}:x
  })
  for(const x of found.values())next.push({id:next.length,...x})
  const clean=normalize(next)
  if(user)await api('save',{name:user,items:clean,rev})
  else{
-  const old=localStorage.getItem('nami')
-  if(old)try{localStorage.setItem('nami-backup-import',old)}catch{}
-  localStorage.setItem('nami',JSON.stringify(clean))
+  const old=localStorage.getItem(libraryKey('nami'))
+  if(old)localStorage.setItem(libraryKey('nami-backup-import'),old)
+  storeLibrary('nami',JSON.stringify(clean))
  }
  location.reload()
 }
@@ -3497,8 +3602,9 @@ pick.onchange=async()=>{
  if(!file)return
  let result
  try{const text=await file.text(),data=JSON.parse(text)
-  if(data.nami){if(confirm('Ripristinare questo backup? Sostituisce la lista attuale.'))await restore(data);return}
+  if(data.nami){if(confirm('Ripristinare questo backup? Sostituisce la lista attuale.'))await restore(data).catch(e=>notice(e.message||'Ripristino non riuscito.'));return}
   result=read(text)}catch{return notice('File non leggibile: serve l’esportazione .json.')}
+ if(!result.found.size)return notice('Nessun titolo supportato nel file.')
  const {found,skipped}=result,count=c=>[...found.values()].filter(x=>x.c===c).length
  modal.setAttribute('aria-label','Importa lista')
  modal.innerHTML='<div class=row><h2>Importa la tua lista</h2><button aria-label="Chiudi" onclick="closeSheet()">✕</button></div><p style="margin:14px 0">'+count(2)+' anime, '+count(1)+' serie, '+count(0)+' film'+(skipped?' · '+skipped+' voci non supportate':'')+'</p><label style="display:flex;gap:8px;align-items:center"><input type=checkbox id=wipe style="width:auto;margin:0"> Sostituisci i titoli che ho adesso</label><button class=primary id=go style="margin-top:14px;width:100%">Importa</button>'
@@ -3560,13 +3666,13 @@ function merge(){
   const t=String(x.t||'').trim().slice(0,80),k=x.c+':'+titleKey(t)
   if(!t||!/^https:\/\/[^"'<>\s\\]+$/.test(x.img))continue
   const e=have.get(k)
-  if(e){e.year??=x.year;e.genre??=x.genre;if(e.deleted){e.m=x.m;e.img??=x.img;pics[e.id]??=e.img}continue}
+  if(e){e.year??=x.year;e.genre??=x.genre;if(e.deleted){if(x.m&&x.m!==UNK)e.m=x.m;e.img??=x.img;pics[e.id]??=e.img}continue}
   const n={id:list.length,c:x.c,t,n:0,m:x.m,s:0,vote:0,deleted:true,img:x.img,year:x.year,genre:x.genre}
   have.set(k,n);list.push(n);pics[n.id]=x.img;searchKeys[n.id]=titleKey(t)
  }
 }
 window.namiMerge=merge
-addEventListener('storage',e=>{if(e.key===KEY&&ready&&!busy){merge();if(!modal.open)navigate()}})
+addEventListener('storage',e=>{if(e.key===KEY&&ready&&!busy){merge();paintedList=gridCache=null;if(!modal.open)navigate()}})
 // Durata dei film ed episodi delle serie, pochi alla volta
 async function details(){
  const todo=(cache.titles||[]).filter(x=>x.ref)
@@ -3574,7 +3680,7 @@ async function details(){
   await Promise.all(todo.slice(i,i+4).map(async x=>{try{
    const {meta}=await get(CM+'meta/'+x.ref+'.json')
    const m=x.c?meta.videos.filter(v=>v.season>0&&new Date(v.released)<new Date()).length:parseInt(meta.runtime)
-   if(m){x.m=m;const y=list.find(y=>!y.n&&y.c===x.c&&y.t===x.t);if(y)y.m=m}
+   if(m){x.m=m;const y=list.find(y=>!y.n&&y.c===x.c&&y.t===x.t);if(y&&(y.deleted||y.m===UNK))y.m=m}
    delete x.ref
   }catch{}}))
   store()
@@ -3591,22 +3697,26 @@ async function update(){
 }
 // Demo: chi apre il sito senza login trova 100 titoli per categoria (una sola volta)
 function demo(){
- if(user||localStorage.namiDemo)return
+ if(!firstGuest||user||googleUid||localStorage.namiDemo||modal.open||pending.size||busy)return
  const count=[0,0,0]
  for(const x of list)if(!x.deleted)count[x.c]++
  const byKey=new Map(list.map(x=>[x.c+':'+titleKey(x.t),x]))
  let changed=false
  for(const t of cache.titles||[]){
   const x=byKey.get(t.c+':'+titleKey(String(t.t||'').trim().slice(0,80)))
-  if(!x||!x.deleted||count[t.c]>=100)continue
+  if(!x||x.trashed||!x.deleted||count[t.c]>=100)continue
   x.deleted=false;x.s=0;x.n=0;x.img??=t.img;pics[x.id]??=x.img;count[t.c]++;changed=true
  }
  if(!changed)return
- guestSnapshot=JSON.stringify(list);localStorage.nami=guestSnapshot
+ const encoded=JSON.stringify(list)
+  try{localStorage.setItem('nami',encoded);guestSnapshot=encoded}catch{firstGuest=false;readGuest();restoreCovers();merge();notice('Spazio locale esaurito.');return}
  if(count.every(n=>n>=100))localStorage.namiDemo='1'
- if(!modal.open)navigate()
+ if(!modal.open){paintedList=gridCache=null;navigate()}
 }
-const show=()=>{window.namiExtra=cache.news||[];merge();demo();if(!newsPanel.hidden)renderNews()}
+const show=()=>{window.namiExtra=cache.news||[];merge();gridCache=paintedList=null;demo()
+ if(!newsPanel.hidden)renderNews()
+ else if(searching&&!modal.open&&tabs.querySelector('input[type=search]')){render();paintedBase=base;paintedList=list}
+}
 const wait=setInterval(async()=>{
  if(!ready)return
  clearInterval(wait);show()
@@ -3639,6 +3749,12 @@ body:has(#tabs input[type=search]) #pager button{font-size:20px;padding:0 8px}
 @media(hover:hover){body:has(#tabs input[type=search]) #grid .plus{opacity:0;transition:opacity .15s}body:has(#tabs input[type=search]) #grid article:is(:hover,:focus-within) .plus{opacity:1}}
 @media(max-width:850px){body:has(#tabs input[type=search]) #grid .shelf{grid-template-columns:repeat(5,minmax(0,1fr))}}
 @media(max-width:600px){body:has(#tabs input[type=search]) #tabs{flex-wrap:wrap}body #tabs input[type=search]{flex:1 0 100%}body:has(#tabs input[type=search]) #grid .shelf{grid-template-columns:repeat(3,minmax(0,1fr));gap:0 12px}}
+@media(max-width:370px){
+ .header-actions{gap:4px}
+ body #tabs .scopes button{padding-inline:9px}
+ #tabs:not(:has(input)){font-size:10px;gap:3px}
+}
+@media(max-width:690px){#dragZones{gap:3px;padding:6px}#dragZones div{font-size:clamp(10px,2.6vw,13px);min-width:0;overflow-wrap:anywhere;text-align:center}}
 </style><script id="animeunity-links">
 (function(){
  const norm=t=>(t||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
@@ -3656,21 +3772,26 @@ body:has(#tabs input[type=search]) #pager button{font-size:20px;padding:0 8px}
     if(d.type==='tv')sc+=1;
     if(sc>bs){bs=sc;best=d}
    });
+   links=readLinks();const current=webLink(links[x.t.trim().toLowerCase()]);
+   if(current&&!current.startsWith('https://animeunity.cv/archive?'))return;
    links[x.t.trim().toLowerCase()]='https://animeunity.cv/anime/'+best.id+'-'+best.slug;
    localStorage.setItem('namiLink',JSON.stringify(links));
   }catch{}
  }
- let running=false;
+ let running=false;const attempted=new Set();
  async function fill(){
   if(running||typeof list==='undefined')return;running=true;
-  let links={};try{links=JSON.parse(localStorage.namiLink||'{}')}catch{}
-  const todo=list.filter(x=>x&&x.c===2&&!x.deleted&&!(links[x.t.trim().toLowerCase()]||'').includes('/anime/'));
+  const links=readLinks();
+  const todo=list.filter(x=>x&&x.c===2&&!x.deleted&&!attempted.has(x.t)&&(!webLink(links[x.t.trim().toLowerCase()])||links[x.t.trim().toLowerCase()].startsWith('https://animeunity.cv/archive?')));
+  todo.forEach(x=>attempted.add(x.t));
   for(let i=0;i<todo.length;i+=6)await Promise.all(todo.slice(i,i+6).map(x=>resolve(x,links)));
   running=false;
  }
  setTimeout(fill,800);setInterval(fill,15000);
 })();
-</script>e html><html data-portable lang=it><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%2314141f'/%3E%3Cpath d='M5 17c4.5-6 9-6 13.5 0S27.5 23 35 17' stroke='%23c7a9ff' stroke-width='3.4' fill='none' stroke-linecap='round'/%3E%3Cpath d='M5 26c4.5-6 9-6 13.5 0S27.5 32 35 26' stroke='%23ffda7b' stroke-width='3.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"><meta name="version" content="1.1.2"><title>Nami — Film, Serie e Anime</title>
+init()
+</script><!-- Copia duplicata originale conservata, inattiva.
+e html><html data-portable lang=it><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%2314141f'/%3E%3Cpath d='M5 17c4.5-6 9-6 13.5 0S27.5 23 35 17' stroke='%23c7a9ff' stroke-width='3.4' fill='none' stroke-linecap='round'/%3E%3Cpath d='M5 26c4.5-6 9-6 13.5 0S27.5 32 35 26' stroke='%23ffda7b' stroke-width='3.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"><meta name="version" content="1.1.2"><title>Nami — Film, Serie e Anime</title>
 <style>*{box-sizing:border-box}
 :root{color-scheme:dark;--violet:#c7a9ff;--dim:#b6b4c9;--glass:linear-gradient(#a19dbb,#4f4e69 23%,#222132 65%,#46455a);--shelf:linear-gradient(to top,#282736 0%,#14141f 24%,#10101a 90%,#0b0b12)}
 html,body{height:100dvh;margin:0;overflow:hidden;overscroll-behavior:none}
@@ -7311,9 +7432,10 @@ body:has(#tabs input[type=search]) #pager button{font-size:20px;padding:0 8px}
 @media(hover:hover){body:has(#tabs input[type=search]) #grid .plus{opacity:0;transition:opacity .15s}body:has(#tabs input[type=search]) #grid article:is(:hover,:focus-within) .plus{opacity:1}}
 @media(max-width:850px){body:has(#tabs input[type=search]) #grid .shelf{grid-template-columns:repeat(5,minmax(0,1fr))}}
 @media(max-width:600px){body:has(#tabs input[type=search]) #tabs{flex-wrap:wrap}body #tabs input[type=search]{flex:1 0 100%}body:has(#tabs input[type=search]) #grid .shelf{grid-template-columns:repeat(3,minmax(0,1fr));gap:0 12px}}
-</style><script id="header-dedupe">
+</style>-->
+<script id="header-dedupe">
 (function(){
- setInterval(()=>{
+ {
   const seen=new Set();
   document.querySelectorAll('header .header-actions button, header button').forEach(b=>{
    const k=b.id||b.getAttribute('aria-label')||b.title;
@@ -7322,6 +7444,7 @@ body:has(#tabs input[type=search]) #pager button{font-size:20px;padding:0 8px}
   });
   const g=document.getElementById('googleLogin'),a=document.getElementById('account');
   if(g&&a)a.style.display='none';
- },400);
+ }
 })();
 </script>
+</body></html>
