@@ -7311,4 +7311,17 @@ body:has(#tabs input[type=search]) #pager button{font-size:20px;padding:0 8px}
 @media(hover:hover){body:has(#tabs input[type=search]) #grid .plus{opacity:0;transition:opacity .15s}body:has(#tabs input[type=search]) #grid article:is(:hover,:focus-within) .plus{opacity:1}}
 @media(max-width:850px){body:has(#tabs input[type=search]) #grid .shelf{grid-template-columns:repeat(5,minmax(0,1fr))}}
 @media(max-width:600px){body:has(#tabs input[type=search]) #tabs{flex-wrap:wrap}body #tabs input[type=search]{flex:1 0 100%}body:has(#tabs input[type=search]) #grid .shelf{grid-template-columns:repeat(3,minmax(0,1fr));gap:0 12px}}
-</style>
+</style><script id="header-dedupe">
+(function(){
+ setInterval(()=>{
+  const seen=new Set();
+  document.querySelectorAll('header .header-actions button, header button').forEach(b=>{
+   const k=b.id||b.getAttribute('aria-label')||b.title;
+   if(!k)return;
+   if(seen.has(k))b.remove();else seen.add(k);
+  });
+  const g=document.getElementById('googleLogin'),a=document.getElementById('account');
+  if(g&&a)a.style.display='none';
+ },400);
+})();
+</script>
