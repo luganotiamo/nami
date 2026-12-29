@@ -2780,7 +2780,7 @@ window.addEventListener('wheel',function(e){
   const entry=typeof list!=='undefined'?list.find(y=>y.id===id):null;
   if(!Number.isFinite(id)||!entry)return;
   let links={};try{links=JSON.parse(localStorage.namiLink||'{}')}catch{}
-  const u=links[list[id].t.trim().toLowerCase()];
+  const u=links[entry.t.trim().toLowerCase()]||(entry.c===2?'https://animeunity.cv/archive?query='+encodeURIComponent(entry.t):'');
   if(u){e.preventDefault();e.stopPropagation();window.open(u,'_blank','noopener')}
  },true);
  // copertine mancanti: recuperale per titolo
