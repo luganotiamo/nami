@@ -1730,6 +1730,7 @@ function render(){
  if(searching){const key=titleKey(term);rows=rows.filter(x=>searchKeys[x.id].includes(key))}
 
  else rows=rows.filter(x=>x.s===filter)
+ try{const am=JSON.parse(localStorage.namiAdded||'{}');rows.sort((a,b)=>(am[b.t.trim().toLowerCase()]||0)-(am[a.t.trim().toLowerCase()]||0))}catch{}
  const a=rows[0]
  const carousel=!searching&&Boolean(a)
  hero.hidden=innerHeight<500||searching||!a
@@ -5898,6 +5899,7 @@ function render(){
  if(searching){const key=titleKey(term);rows=rows.filter(x=>searchKeys[x.id].includes(key))}
 
  else rows=rows.filter(x=>x.s===filter)
+ try{const am=JSON.parse(localStorage.namiAdded||'{}');rows.sort((a,b)=>(am[b.t.trim().toLowerCase()]||0)-(am[a.t.trim().toLowerCase()]||0))}catch{}
  const a=rows[0]
  const carousel=!searching&&Boolean(a)
  hero.hidden=innerHeight<500||searching||!a
@@ -7858,5 +7860,13 @@ body:has(#tabs input[type=search]) #pager button{font-size:20px;padding:0 8px}
  function fill(){let links={};try{links=JSON.parse(localStorage.namiLink||"{}")}catch{}let ch=false;for(const k in MAP){if(links[k]!==MAP[k]){links[k]=MAP[k];ch=true}}if(ch)localStorage.setItem("namiLink",JSON.stringify(links))}
  fill();setInterval(fill,5000);
 })();
+</script>
+<script id="added-top">
+document.addEventListener('submit',e=>{
+ const f=e.target;
+ if(f&&f.t&&f.s&&f.querySelector('h2')?.textContent==='Aggiungi'){
+  try{const am=JSON.parse(localStorage.namiAdded||'{}');am[f.t.value.trim().toLowerCase()]=Date.now();localStorage.setItem('namiAdded',JSON.stringify(am))}catch{}
+ }
+},true);
 </script>
 </html>
