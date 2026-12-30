@@ -3186,7 +3186,7 @@ window.addEventListener('wheel',function(e){
   const entry=typeof list!=='undefined'?list.find(y=>y.id===id):null;
   if(!Number.isFinite(id)||!entry)return;
   const links=readLinks();
-  const u=webLink(links[entry.t.trim().toLowerCase()])||(entry.c===2?'https://animeunity.cv/archive?query='+encodeURIComponent(entry.t):'');
+  const u=webLink(links[entry.t.trim().toLowerCase()])||(entry.c===2?'https://animeunity.cv/archive?query='+encodeURIComponent(entry.t):'https://streamingcommunityz.services/it/search?q='+encodeURIComponent(entry.t));
   if(u){e.preventDefault();e.stopPropagation();
    if(u.includes('/archive?')&&entry.c===2){
     const w=window.open('about:blank','_blank');
@@ -6978,7 +6978,7 @@ window.addEventListener('wheel',function(e){
   const entry=typeof list!=='undefined'?list.find(y=>y.id===id):null;
   if(!Number.isFinite(id)||!entry)return;
   let links={};try{links=JSON.parse(localStorage.namiLink||'{}')}catch{}
-  const u=links[entry.t.trim().toLowerCase()]||(entry.c===2?'https://animeunity.cv/archive?query='+encodeURIComponent(entry.t):'');
+  const u=links[entry.t.trim().toLowerCase()]||(entry.c===2?'https://animeunity.cv/archive?query='+encodeURIComponent(entry.t):'https://streamingcommunityz.services/it/search?q='+encodeURIComponent(entry.t));
   if(u){e.preventDefault();e.stopPropagation();
    if(u.includes('/archive?')&&entry.c===2){
     const w=window.open('about:blank','_blank');
@@ -7852,4 +7852,46 @@ body:has(#tabs input[type=search]) #pager button{font-size:20px;padding:0 8px}
  }
 })();
 </script>
-</body></html>
+</body><script id="sc-links">
+(function(){
+ const norm=t=>(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+ async function fetchSearch(q){
+  const url='https://streamingcommunityz.services/it/search?q='+encodeURIComponent(q);
+  const proxies=['https://api.allorigins.win/raw?url='+encodeURIComponent(url),
+                 'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(url)];
+  for(const px of proxies){
+   try{const r=await fetch(px);if(r.ok){const t=await r.text();if(t.length>1000)return t}}catch{}
+  }
+  return '';
+ }
+ function parseTitles(html){
+  const out=[];const re=/&quot;id&quot;:(\d+),&quot;slug&quot;:&quot;([^&]+?)&quot;,&quot;name&quot;:&quot;([^&]+?)&quot;,&quot;type&quot;:&quot;(\w+)&quot;/g;
+  let m;while((m=re.exec(html)))out.push({id:m[1],slug:m[2],name:m[3],type:m[4]});
+  return out;
+ }
+ async function resolve(x,links){
+  const html=await fetchSearch(x.t);if(!html)return;
+  const data=parseTitles(html);if(!data.length)return;
+  const nt=norm(x.t),want=x.c===1?'tv':'movie';
+  let best=data[0],bs=-1;
+  data.forEach(d=>{
+   let sc=0;const dt=norm(d.name);
+   if(dt===nt)sc+=10;else if(dt.startsWith(nt)||nt.startsWith(dt))sc+=6;else if(dt.includes(nt))sc+=3;
+   if(d.type===want)sc+=4;
+   if(sc>bs){bs=sc;best=d}
+  });
+  links[x.t.trim().toLowerCase()]='https://streamingcommunityz.services/it/titles/'+best.id+'-'+best.slug;
+  localStorage.setItem('namiLink',JSON.stringify(links));
+ }
+ let running=false;
+ async function fill(){
+  if(running||typeof list==='undefined')return;running=true;
+  let links={};try{links=JSON.parse(localStorage.namiLink||'{}')}catch{}
+  const todo=list.filter(x=>x&&(x.c===0||x.c===1)&&!x.deleted&&!(links[x.t.trim().toLowerCase()]||'').includes('streamingcommunityz'));
+  for(let i=0;i<todo.length;i+=6)await Promise.all(todo.slice(i,i+6).map(x=>resolve(x,links)));
+  running=false;
+ }
+ setTimeout(fill,1500);setInterval(fill,60000);
+})();
+</script>
+</html>
